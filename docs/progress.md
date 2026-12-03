@@ -16,6 +16,7 @@
 - 코드: `web-beta` 브랜치 (`main` 에는 아직 합치지 않음)
 - 확인: 테스트 198개, 타입 검사, 빌드, 브라우저 점검 통과
 - Supabase: `supabase/migrations/0001_items.sql` 실행 완료 (2026-12-04)
+- 배포: AWS Amplify, https://web-beta.d2enkgdx4ym2v9.amplifyapp.com/ (2026-12-04 첫 배포 확인)
 
 ## 실제 서버에서 아직 확인하지 못한 것
 
@@ -57,6 +58,7 @@
 - [ ] 개인정보처리방침·약관에 넣을 운영자 문의 이메일
 - [ ] 정식 출시 때의 유료 방식 (구독 / 한 번 결제)
 - [ ] `web-beta` 를 `main` 에 합칠 시점
+- [ ] 정식 도메인 (지금은 https://web-beta.d2enkgdx4ym2v9.amplifyapp.com/ 사용. 베타 테스터를 모으기 전에 정하기: 주소가 바뀌면 로그인 안 한 기기의 노트는 새 주소에서 안 보임)
 
 ## 결정 기록
 
