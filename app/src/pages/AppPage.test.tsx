@@ -1,0 +1,89 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { AppRoutes } from '../App'
+import { sampleData } from '../model/sample'
+import { useStore } from '../store/store'
+
+beforeEach(() => {
+  useStore.setState({ ...sampleData(), saveFailed: false })
+})
+
+const open = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <AppRoutes />
+    </MemoryRouter>,
+  )
+const sectorButtons = () => within(screen.getByRole('navigation', { name: '섹터' })).getAllByRole('button').map((b) => b.textContent)
+
+test('sector buttons show names and note counts in order', () => {
+  open('/app/dev')
+  expect(sectorButtons()).toEqual(['자유 1', '컨텐츠 1', '개발 2', '창업 1', '예술 1', '+ 섹터'])
+  expect(screen.getByRole('button', { name: '개발 2' })).toHaveAttribute('aria-current', 'page')
+})
+
+test('a new sector can be added with a template and becomes current', async () => {
+  const user = userEvent.setup()
+  const { container } = open('/app/dev')
+  await user.click(screen.getByRole('button', { name: '+ 섹터' }))
+  await user.type(screen.getByLabelText('섹터 이름'), '여행')
+  await user.selectOptions(screen.getByLabelText('질문 템플릿'), 'study')
+  await user.click(screen.getByRole('button', { name: '저장' }))
+  expect(screen.getByRole('button', { name: '여행 0' })).toHaveAttribute('aria-current', 'page')
+  expect(useStore.getState().sectors.at(-1)).toMatchObject({ name: '여행', tpl: 'study' })
+  const cards = container.querySelectorAll('.card')
+  expect(cards).toHaveLength(1)
+  expect(cards[0]).toHaveTextContent('+ 새 아이디어')
+})
+
+test('a sector that has notes cannot be deleted', async () => {
+  const user = userEvent.setup()
+  open('/app/dev')
+  await user.click(screen.getByRole('button', { name: '이 섹터 편집' }))
+  expect(screen.getByRole('button', { name: '섹터 삭제' })).toBeDisabled()
+})
+
+test('the overview lists the notes of the sector', () => {
+  const { container } = open('/app/dev')
+  expect(container.querySelectorAll('.card')).toHaveLength(3)
+  expect(screen.getAllByText('중력을 돌리는 퍼즐 게임').length).toBeGreaterThan(0)
+})
+
+test('an unknown sector or note falls back to something that exists', () => {
+  open('/app/nope/12345')
+  expect(screen.getByRole('button', { name: '개발 2' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByRole('button', { name: '이 섹터 편집' })).toBeInTheDocument()
+})
+
+test('a new idea opens as a note with its first question ready to answer', async () => {
+  const user = userEvent.setup()
+  open('/app/dev')
+  await user.click(screen.getByRole('tab', { name: '+ 새 아이디어' }))
+  await user.type(screen.getByLabelText('아이디어 제목'), '리듬 게임')
+  await user.click(screen.getByRole('button', { name: '만들기' }))
+  expect(screen.getByRole('tab', { name: '리듬 게임' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByLabelText('블록 제목')).toHaveValue('핵심')
+})
+
+test('deleting a note asks for a second press', async () => {
+  const user = userEvent.setup()
+  open('/app/dev/2')
+  await user.click(screen.getByRole('button', { name: '이 아이디어 삭제' }))
+  expect(useStore.getState().ideas.some((i) => i.id === 2)).toBe(true)
+  await user.click(screen.getByRole('button', { name: '한 번 더 누르면 삭제' }))
+  expect(useStore.getState().ideas.some((i) => i.id === 2)).toBe(false)
+  expect(screen.getByRole('button', { name: '개발 1' })).toBeInTheDocument()
+})
+
+test('a note whose blocks were all deleted still opens', () => {
+  useStore.setState({ ideas: useStore.getState().ideas.map((i) => (i.id === 2 ? { ...i, blocks: [], links: [] } : i)) })
+  open('/app/dev/2')
+  expect(screen.getByRole('tab', { name: '아이디어 정리 노트 앱' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('a notice appears when saving to the device failed', () => {
+  useStore.setState({ saveFailed: true })
+  open('/app/dev')
+  expect(screen.getByRole('alert')).toHaveTextContent('저장 공간이 부족해 이 기기에 저장하지 못했어요. 사진을 줄이거나 내보내기로 보관해 주세요.')
+})

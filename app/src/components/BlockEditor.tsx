@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState } from 'react'
+import { shrinkImage } from '../lib/image'
+import { COLORS, FONTS, FONT_SIZES, TYPES } from '../model/templates'
+import type { Block, ChartKind, FontKey } from '../model/types'
+import { useStore } from '../store/store'
+import { GridEditor, trimGrid } from './GridEditor'
+import { RichEditor, type RichHandle } from './RichEditor'
+
+const KINDS: [ChartKind, string][] = [['bar', '막대'], ['line', '선'], ['pie', '원']]
+
+/** The panel that replaces a block while it is being edited. Saves on 완료, Escape, or a press anywhere outside it. */
+export function BlockEditor({ ideaId, block: b, onClose }: { ideaId: number; block: Block; onClose: () => void }) {
+  const T = TYPES[b.type]
+  const root = useRef<HTMLElement>(null)
+  const rich = useRef<RichHandle>(null)
+  const file = useRef<HTMLInputElement>(null)
+  const [title, setTitle] = useState(b.title)
+  const [text, setText] = useState((b.lines ?? []).join('\n'))
+  const [grid, setGrid] = useState<string[][]>(() =>
+    b.type === 'table' ? (b.cells?.length && b.cells[0]?.length ? b.cells : [['']]) : b.rows?.length ? b.rows : [['', '']],
+  )
+  const [fs, setFs] = useState(b.fs || 1)
+  const [ff, setFf] = useState<FontKey>(b.ff ?? 'hand')
+  const [c, setC] = useState(b.c)
+  const [sum, setSum] = useState(!!b.sum)
+  const [kind, setKind] = useState<ChartKind>(b.kind ?? 'bar')
+  const [src, setSrc] = useState(b.src)
+  const [photoError, setPhotoError] = useState(false)
+
+  // What the panel currently holds, written to the store. Only what changed is written, so opening and closing a block does not count as arranging it by hand.
+  const done = useRef(false)
+  const write = () => {
+    if (done.current) return
+    done.current = true
+    const patch: Partial<Block> = { title: title.trim() || T.title, c, fs, ff }
+    if (b.type === 'text') patch.lines = rich.current?.lines() ?? b.lines
+    else if (b.type === 'table') Object.assign(patch, { cells: trimGrid(grid), sum })
+    else if (b.type === 'chart') Object.assign(patch, { rows: trimGrid(grid) as [string, string][], kind })
+    else patch.lines = text.split('\n').map((x) => x.trim()).filter(Boolean)
+    if (b.type === 'image') patch.src = src
+    const was: Partial<Block> = { ...b, fs: b.fs || 1, ff: b.ff ?? 'hand', sum: !!b.sum, kind: b.kind ?? 'bar' }
+    const changed = Object.fromEntries(
+      Object.entries(patch).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k as keyof Block])),
+    )
+    if (Object.keys(changed).length) useStore.getState().updateBlock(ideaId, b.id, changed)
+  }
+  const saveRef = useRef(() => {})
+  saveRef.current = () => {
+    write()
+    onClose()
+  }
+  const writeRef = useRef(write)
+  writeRef.current = write
+
+  useEffect(() => {
+    done.current = false
+    const outside = (e: PointerEvent) => {
+      if (root.current && e.target instanceof Node && !root.current.contains(e.target)) saveRef.current()
+    }
+    document.addEventListener('pointerdown', outside, true)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      // Closed some other way (keyboard, switching view): still keep what was typed.
+      writeRef.current()
+    }
+  }, [])
+
+  const step = (d: number) => {
+    let si = 0
+    FONT_SIZES.forEach((s, k) => {
+      if (Math.abs(s - fs) < Math.abs(FONT_SIZES[si] - fs)) si = k
+    })
+    setFs(FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, si + d))])
+  }
+  const fontKeys = Object.keys(FONTS) as FontKey[]
+  const noteFont = { fontSize: Math.round(18 * fs), fontFamily: FONTS[ff][1] }
+
+  return (
+    <section
+      ref={root}
+      className="blk ed"
+      data-b={b.id}
+      style={{ left: b.x ?? 0, top: b.y ?? 0, width: Math.max(b.w, b.type === 'table' ? 380 : 320), ['--hl' as string]: `var(--${c})` }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          saveRef.current()
+        }
+      }}
+    >
+      <input type="text" className="et" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="블록 제목" />
+      <div className="row">
+        <button type="button" onClick={() => step(-1)} aria-label="글씨 작게">가 −</button>
+        <button type="button" onClick={() => step(1)} aria-label="글씨 크게">가 +</button>
+        <button type="button" onClick={() => setFf(fontKeys[(fontKeys.indexOf(ff) + 1) % fontKeys.length])}>글꼴: {FONTS[ff][0]}</button>
+      </div>
+
+      {b.type === 'text' && <RichEditor ref={rich} lines={b.lines ?? []} style={noteFont} />}
+
+      {b.type === 'table' && (
+        <>
+          <GridEditor mode="table" value={grid} onChange={setGrid} />
+          <div className="row">
+            <button type="button" aria-pressed={sum} onClick={() => setSum(!sum)}>합계 줄</button>
+          </div>
+        </>
+      )}
+
+      {b.type === 'chart' && (
+        <>
+          <div className="row">
+            {KINDS.map(([k, n]) => (
+              <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{n}</button>
+            ))}
+          </div>
+          <GridEditor mode="chart" value={grid} onChange={setGrid} />
+        </>
+      )}
+
+      {(b.type === 'math' || b.type === 'link' || b.type === 'image') && (
+        <>
+          {b.type === 'image' && (
+            <div className="row">
+              <button type="button" onClick={() => file.current?.click()}>{src ? '사진 바꾸기' : '사진 고르기'}</button>
+              <input
+                ref={file}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!f) return
+                  shrinkImage(f).then(
+                    (url) => {
+                      setSrc(url)
+                      setPhotoError(false)
+                    },
+                    () => setPhotoError(true),
+                  )
+                }}
+              />
+            </div>
+          )}
+          {b.type === 'image' && src && <img src={src} alt="" style={{ display: 'block', maxWidth: '100%', maxHeight: 160, marginBottom: 6, borderRadius: 6 }} />}
+          {photoError && <p className="tip" role="alert">이 파일은 사진으로 열 수 없어요. 다른 사진을 골라 주세요.</p>}
+          <textarea value={text} onChange={(e) => setText(e.target.value)} aria-label="내용" autoFocus style={b.type === 'image' ? { minHeight: 56 } : undefined} />
+        </>
+      )}
+
+      <p className="tip">{(b.hint ? b.hint + ' · ' : '') + T.tip}</p>
+      <div className="row">
+        <button type="button" onClick={() => setC(COLORS[(COLORS.indexOf(c) + 1) % COLORS.length])}>색 바꾸기</button>
+        <button
+          type="button"
+          onClick={() => {
+            done.current = true
+            useStore.getState().removeBlock(ideaId, b.id)
+            onClose()
+          }}
+        >
+          삭제
+        </button>
+        <button type="button" className="ok" onClick={() => saveRef.current()}>완료</button>
+      </div>
+    </section>
+  )
+}
