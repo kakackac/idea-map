@@ -27,7 +27,7 @@ export function Landing() {
         <p className="lead">떠오른 아이디어를 섹터별로 모으고, 질문에 답하며 구체화하고, 노트 한 장으로 한눈에 봐요.</p>
         <div className="cta">
           <Link className="btn go" to="/app">바로 시작하기</Link>
-          <small>가입 없이 바로 써요. 베타 버전이라 노트는 이 기기에만 저장돼요.</small>
+          <small>가입 없이 바로 써요. 로그인하지 않으면 노트는 이 기기에만 저장되고, 로그인하면 다른 기기에서도 이어져요.</small>
         </div>
       </header>
 

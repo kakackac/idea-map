@@ -16,16 +16,33 @@ export interface Item {
 
 export const keyOf = (i: Pick<Item, 'kind' | 'id'>): string => i.kind + ':' + i.id
 
+// Notes are updated immutably, so an unchanged sector, idea or block is the very same object as before.
+// Remembering the item made from each object lets `diff` skip everything that did not change.
+const sectorCache = new WeakMap<object, Item & { data: { pos: number } }>()
+const ideaCache = new WeakMap<object, Item>()
+const blockCache = new WeakMap<object, Item>()
+
 export function flatten(d: Data): Map<string, Item> {
   const out = new Map<string, Item>()
   const put = (i: Item) => out.set(keyOf(i), i)
-  d.sectors.forEach((s, pos) => put({ kind: 'sector', id: s.k, data: { name: s.name, c: s.c, tpl: s.tpl, pos } }))
+  d.sectors.forEach((s, pos) => {
+    let it = sectorCache.get(s)
+    if (!it || it.data.pos !== pos) sectorCache.set(s, (it = { kind: 'sector', id: s.k, data: { name: s.name, c: s.c, tpl: s.tpl, pos } }))
+    put(it)
+  })
   for (const i of d.ideas) {
-    put({ kind: 'idea', id: String(i.id), data: { s: i.s, t: i.t, auto: i.auto, links: i.links, strokes: i.strokes } })
+    let it = ideaCache.get(i)
+    if (!it) ideaCache.set(i, (it = { kind: 'idea', id: String(i.id), data: { s: i.s, t: i.t, auto: i.auto, links: i.links, strokes: i.strokes } }))
+    put(it)
     for (const b of i.blocks) {
-      // The measured height belongs to the device (fonts and zoom differ), so it does not travel.
-      const { h: _h, ...rest } = b
-      put({ kind: 'block', id: i.id + ':' + b.id, data: rest })
+      const id = i.id + ':' + b.id
+      let bt = blockCache.get(b)
+      if (!bt || bt.id !== id) {
+        // The measured height belongs to the device (fonts and zoom differ), so it does not travel.
+        const { h: _h, ...rest } = b
+        blockCache.set(b, (bt = { kind: 'block', id, data: rest }))
+      }
+      put(bt)
     }
   }
   return out

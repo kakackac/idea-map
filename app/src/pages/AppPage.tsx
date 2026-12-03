@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { AccountButton } from '../components/AccountButton'
 import { IdeaTabs } from '../components/IdeaTabs'
 import { NewIdeaDialog } from '../components/NewIdeaDialog'
 import { NoteView } from '../components/NoteView'
@@ -7,6 +8,7 @@ import { Overview } from '../components/Overview'
 import { SectorDialog } from '../components/SectorDialog'
 import { SectorNav } from '../components/SectorNav'
 import { useStore } from '../store/store'
+import { useSession } from '../sync/session'
 
 /** The app itself: sectors across the top, the notes of the chosen sector, and one note open on its sheet. */
 export function AppPage() {
@@ -16,6 +18,7 @@ export function AppPage() {
   const ideas = useStore((s) => s.ideas)
   const saveFailed = useStore((s) => s.saveFailed)
   const setAside = useStore((s) => s.setAside)
+  const signedIn = useSession((s) => !!s.user)
   const store = useStore.getState
 
   // The address decides what is shown; anything it names that no longer exists falls back to something that does.
@@ -42,6 +45,7 @@ export function AppPage() {
       <div className="top">
         <h1><Link to="/">아이디어 정리 맵</Link></h1>
         <SectorNav sectors={sectors} ideas={ideas} current={sector.k} onPick={(k) => go(k)} onNew={() => setSecDlg('new')} />
+        <AccountButton />
       </div>
       {saveFailed && <p className="notice" role="alert">저장 공간이 부족해 이 기기에 저장하지 못했어요. 사진을 줄이거나 내보내기로 보관해 주세요.</p>}
       {setAside && <p className="notice" role="status">저장돼 있던 노트를 읽지 못해 예시 노트로 시작했어요. 이전 데이터는 이 기기에 따로 보관해 두었어요.</p>}
@@ -56,7 +60,10 @@ export function AppPage() {
       )}
 
       <div className="foot">
-        <span>{idea ? '' : '노트를 누르면 열려요. '}베타 버전이라 노트는 이 기기의 이 브라우저에만 저장돼요.</span>
+        <span>
+          {idea ? '' : '노트를 누르면 열려요. '}
+          {signedIn ? '노트는 이 기기와 계정에 저장돼요.' : '베타 버전이라 노트는 이 기기의 이 브라우저에만 저장돼요.'}
+        </span>
         <span>
           {idea ? (
             <button
