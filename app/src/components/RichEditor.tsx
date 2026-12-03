@@ -9,7 +9,7 @@ const HILITE = 'rgba(255,214,0,.5)'
 const isClear = (bg: string) => !bg || bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)'
 
 /** A memo editor: select text, then underline, strike or highlight it. Reads back as marker lines. */
-export function RichEditor({ lines, style, ref }: { lines: string[]; style?: CSSProperties; ref?: Ref<RichHandle> }) {
+export function RichEditor({ lines, style, ref, onLines }: { lines: string[]; style?: CSSProperties; ref?: Ref<RichHandle>; onLines?: (lines: string[]) => void }) {
   const el = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => ({ lines: () => (el.current ? domToLines(el.current) : lines) }))
 
@@ -51,6 +51,7 @@ export function RichEditor({ lines, style, ref }: { lines: string[]; style?: CSS
       }
       document.execCommand('hiliteColor', false, on ? 'transparent' : HILITE)
     }
+    onLines?.(domToLines(r))
   }
   // preventDefault on press keeps the text selection while the button is used.
   const btn = (cmd: 'u' | 's' | 'h') => ({ type: 'button' as const, onPointerDown: (e: { preventDefault(): void }) => e.preventDefault(), onClick: () => run(cmd) })
@@ -62,7 +63,7 @@ export function RichEditor({ lines, style, ref }: { lines: string[]; style?: CSS
         <button {...btn('s')}><s>취소선</s></button>
         <button {...btn('h')}><mark>형광펜</mark></button>
       </div>
-      <div className="rich" ref={el} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="내용" style={style} />
+      <div className="rich" ref={el} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="내용" style={style} onInput={(e) => onLines?.(domToLines(e.currentTarget))} />
     </>
   )
 }

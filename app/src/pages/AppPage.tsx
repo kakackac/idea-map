@@ -15,6 +15,7 @@ export function AppPage() {
   const sectors = useStore((s) => s.sectors)
   const ideas = useStore((s) => s.ideas)
   const saveFailed = useStore((s) => s.saveFailed)
+  const setAside = useStore((s) => s.setAside)
   const store = useStore.getState
 
   // The address decides what is shown; anything it names that no longer exists falls back to something that does.
@@ -43,6 +44,7 @@ export function AppPage() {
         <SectorNav sectors={sectors} ideas={ideas} current={sector.k} onPick={(k) => go(k)} onNew={() => setSecDlg('new')} />
       </div>
       {saveFailed && <p className="notice" role="alert">저장 공간이 부족해 이 기기에 저장하지 못했어요. 사진을 줄이거나 내보내기로 보관해 주세요.</p>}
+      {setAside && <p className="notice" role="status">저장돼 있던 노트를 읽지 못해 예시 노트로 시작했어요. 이전 데이터는 이 기기에 따로 보관해 두었어요.</p>}
       <IdeaTabs ideas={list} current={idea?.id ?? null} onAll={() => go(sector.k)} onPick={(id) => go(sector.k, id)} onNew={() => setNewIdea(true)} />
 
       {idea ? (

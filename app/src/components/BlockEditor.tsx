@@ -9,10 +9,12 @@ import { RichEditor, type RichHandle } from './RichEditor'
 const KINDS: [ChartKind, string][] = [['bar', '막대'], ['line', '선'], ['pie', '원']]
 
 /** The panel that replaces a block while it is being edited. Saves on 완료, Escape, or a press anywhere outside it. */
-export function BlockEditor({ ideaId, block: b, onClose }: { ideaId: number; block: Block; onClose: () => void }) {
+export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: number; block: Block; zoom?: number; onClose: () => void }) {
   const T = TYPES[b.type]
   const root = useRef<HTMLElement>(null)
   const rich = useRef<RichHandle>(null)
+  // The memo text as last typed. Kept here because the text box itself is gone by the time an unmount is noticed.
+  const typed = useRef<string[]>(b.lines ?? [])
   const file = useRef<HTMLInputElement>(null)
   const [title, setTitle] = useState(b.title)
   const [text, setText] = useState((b.lines ?? []).join('\n'))
@@ -31,9 +33,8 @@ export function BlockEditor({ ideaId, block: b, onClose }: { ideaId: number; blo
   const done = useRef(false)
   const write = () => {
     if (done.current) return
-    done.current = true
     const patch: Partial<Block> = { title: title.trim() || T.title, c, fs, ff }
-    if (b.type === 'text') patch.lines = rich.current?.lines() ?? b.lines
+    if (b.type === 'text') patch.lines = rich.current?.lines() ?? typed.current
     else if (b.type === 'table') Object.assign(patch, { cells: trimGrid(grid), sum })
     else if (b.type === 'chart') Object.assign(patch, { rows: trimGrid(grid) as [string, string][], kind })
     else patch.lines = text.split('\n').map((x) => x.trim()).filter(Boolean)
@@ -47,6 +48,7 @@ export function BlockEditor({ ideaId, block: b, onClose }: { ideaId: number; blo
   const saveRef = useRef(() => {})
   saveRef.current = () => {
     write()
+    done.current = true
     onClose()
   }
   const writeRef = useRef(write)
@@ -57,9 +59,16 @@ export function BlockEditor({ ideaId, block: b, onClose }: { ideaId: number; blo
     const outside = (e: PointerEvent) => {
       if (root.current && e.target instanceof Node && !root.current.contains(e.target)) saveRef.current()
     }
+    // Leaving the page (closing the tab, switching apps on a phone) must not lose what is being typed.
+    const flush = () => writeRef.current()
+    const hidden = () => document.visibilityState === 'hidden' && flush()
     document.addEventListener('pointerdown', outside, true)
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', hidden)
     return () => {
       document.removeEventListener('pointerdown', outside, true)
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', hidden)
       // Closed some other way (keyboard, switching view): still keep what was typed.
       writeRef.current()
     }
@@ -80,7 +89,14 @@ export function BlockEditor({ ideaId, block: b, onClose }: { ideaId: number; blo
       ref={root}
       className="blk ed"
       data-b={b.id}
-      style={{ left: b.x ?? 0, top: b.y ?? 0, width: Math.max(b.w, b.type === 'table' ? 380 : 320), ['--hl' as string]: `var(--${c})` }}
+      style={{
+        left: b.x ?? 0,
+        top: b.y ?? 0,
+        width: Math.max(b.w, b.type === 'table' ? 380 : 320),
+        ['--hl' as string]: `var(--${c})`,
+        // On a zoomed-out sheet (phones start at 60%) the panel is scaled back up so its text and buttons stay usable.
+        ...(zoom < 1 ? { transform: `scale(${Math.round((1 / zoom) * 1000) / 1000})`, transformOrigin: '0 0' } : {}),
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault()
@@ -96,7 +112,7 @@ export function BlockEditor({ ideaId, block: b, onClose }: { ideaId: number; blo
         <button type="button" onClick={() => setFf(fontKeys[(fontKeys.indexOf(ff) + 1) % fontKeys.length])}>글꼴: {FONTS[ff][0]}</button>
       </div>
 
-      {b.type === 'text' && <RichEditor ref={rich} lines={b.lines ?? []} style={noteFont} />}
+      {b.type === 'text' && <RichEditor ref={rich} lines={b.lines ?? []} style={noteFont} onLines={(l) => (typed.current = l)} />}
 
       {b.type === 'table' && (
         <>

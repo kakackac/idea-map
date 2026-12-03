@@ -43,6 +43,8 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
   const world = useRef<HTMLDivElement>(null)
   const liveG = useRef<SVGGElement>(null)
   const act = useRef<Act | null>(null)
+  /** The pointer that owns the gesture in progress; every other pointer (a resting palm, a second finger) is ignored until it ends. */
+  const owner = useRef<number | null>(null)
   const penSeen = useRef(false)
   const [live, setLive] = useState<{ id: number; patch: Partial<Block> } | null>(null)
   const [linkFrom, setLinkFrom] = useState<number | null>(null)
@@ -123,6 +125,11 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
   }
 
   const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (act.current) return
+    begin(e)
+    if (act.current) owner.current = e.pointerId
+  }
+  const begin = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button > 0) return
     const t = e.target as Element
     if (t.closest('.ed,.ttlin')) return
@@ -189,6 +196,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
       if (mode === 'link' && linkFrom !== null) setLinkPt(wpos(e))
       return
     }
+    if (e.pointerId !== owner.current) return
     if (a.k === 'erase') return erase(e)
     if (a.k === 'pen') {
       const evs = e.getCoalescedEvents?.() ?? []
@@ -232,8 +240,8 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
 
   const onUp = (e: PointerEvent) => {
     const a = act.current
+    if (!a || e.pointerId !== owner.current) return
     act.current = null
-    if (!a) return
     if (a.k === 'pen') {
       onInkChange(idea.strokes)
       store().setStrokes(idea.id, [...idea.strokes, a.s])
@@ -267,10 +275,10 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
     }
   }
 
-  const onCancel = () => {
+  const onCancel = (e: PointerEvent) => {
     const a = act.current
+    if (!a || e.pointerId !== owner.current) return
     act.current = null
-    if (!a) return
     drawLive(null)
     setLive(null)
     setInkLocal(null)
@@ -286,7 +294,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
   useEffect(() => {
     const move = (e: PointerEvent) => handlers.current.onMove(e)
     const up = (e: PointerEvent) => handlers.current.onUp(e)
-    const cancel = () => handlers.current.onCancel()
+    const cancel = (e: PointerEvent) => handlers.current.onCancel(e)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)
@@ -332,7 +340,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
         )}
         {shown.blocks.map((b) =>
           editing === b.id ? (
-            <BlockEditor key={b.id} ideaId={idea.id} block={b} onClose={() => setEditing(null)} />
+            <BlockEditor key={b.id} ideaId={idea.id} block={b} zoom={z} onClose={() => setEditing(null)} />
           ) : (
             <BlockView key={b.id} block={b} handles className={(live?.id === b.id ? 'drag' : '') + (linkFrom === b.id ? ' src' : '')} />
           ),

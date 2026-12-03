@@ -87,3 +87,10 @@ test('a notice appears when saving to the device failed', () => {
   open('/app/dev')
   expect(screen.getByRole('alert')).toHaveTextContent('저장 공간이 부족해 이 기기에 저장하지 못했어요. 사진을 줄이거나 내보내기로 보관해 주세요.')
 })
+
+test('a notice says when stored notes could not be read and were set aside', () => {
+  useStore.setState({ setAside: true })
+  open('/app/dev')
+  expect(screen.getByText(/저장돼 있던 노트를 읽지 못해 예시 노트로 시작했어요/)).toBeInTheDocument()
+  useStore.setState({ setAside: false })
+})

@@ -2,13 +2,15 @@ import { create } from 'zustand'
 import { masonry } from '../lib/layout'
 import { COLORS, SECTOR_COLORS, TYPES, blocksFromTemplate, makeBlock } from '../model/templates'
 import type { Block, BlockType, Idea, Preset, Sector, Stroke, TemplateKey } from '../model/types'
-import { load, save } from './persist'
+import { KEY, load, parseStored, save } from './persist'
 
 interface State {
   sectors: Sector[]
   ideas: Idea[]
   /** True when the last write to this device's storage failed. */
   saveFailed: boolean
+  /** True when notes found on this device could not be read and were copied aside before the examples replaced them. */
+  setAside: boolean
   addSector(name: string, tpl: TemplateKey): string
   updateSector(k: string, patch: Partial<Pick<Sector, 'name' | 'tpl'>>): void
   moveSector(k: string, dir: -1 | 1): void
@@ -44,9 +46,12 @@ export const useStore = create<State>()((set, get) => {
     return () => ++max
   }
 
+  const first = load()
+
   return {
-    ...load().data,
+    ...first.data,
     saveFailed: false,
+    setAside: first.setAside,
 
     addSector(name, tpl) {
       const { sectors } = get()
@@ -145,3 +150,12 @@ export const useStore = create<State>()((set, get) => {
     },
   }
 })
+
+// Another tab saved: take its notes, so this tab's next save does not undo them.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY) return
+    const data = parseStored(e.newValue)
+    if (data) useStore.setState(data)
+  })
+}

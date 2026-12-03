@@ -1,5 +1,5 @@
 import { sampleData } from '../model/sample'
-import { KEY, isData, load, save } from './persist'
+import { BACKUP_KEY, KEY, isData, load, save } from './persist'
 
 test('nothing stored starts with the sample', () => {
   const r = load()
@@ -50,4 +50,47 @@ test('save reports failure when storage refuses', () => {
   expect(save(sampleData())).toBe(false)
   spy.mockRestore()
   expect(save(sampleData())).toBe(true)
+})
+
+test('odd values inside stored notes are repaired or dropped, not kept to crash the screen', () => {
+  const raw = {
+    sectors: [{ k: 'a', name: 'A' }],
+    ideas: [{
+      id: 1, s: 'a', t: 't',
+      blocks: [
+        { id: 1, type: 'hologram', title: 'x' },
+        { id: 2, type: 'table', title: 't', cells: 'abc' },
+        { id: 3, type: 'table', title: 't', cells: [['a', 5], null, 'zz'] },
+        { id: 4, type: 'chart', title: 'c', rows: [null, ['A', 3], 'zz'], kind: 'donut', ff: 'comic', c: 'zz' },
+        { id: 5, type: 'chart', title: 'c', rows: 'zz' },
+      ],
+      links: [null, { a: 2, b: 3 }, { a: 2, b: 99 }, { a: 'x' }],
+      strokes: [{ p: [[1, 2], 'bad', [3, 'x'], [5, 6, 0.5]], c: 'pink', s: 'wide' }, { p: [] }, null],
+    }],
+  }
+  localStorage.setItem(KEY, JSON.stringify(raw))
+  const { data, recovered } = load()
+  expect(recovered).toBe(false)
+  const i = data.ideas[0]
+  expect(i.blocks.map((b) => b.id)).toEqual([2, 3, 4, 5])
+  expect(i.blocks[0].cells).toEqual([['']])
+  expect(i.blocks[1].cells).toEqual([['a', '5']])
+  expect(i.blocks[2]).toMatchObject({ rows: [['A', '3']], kind: 'bar', c: 'y' })
+  expect(i.blocks[2].ff).toBeUndefined()
+  expect(i.blocks[3].rows).toEqual([['', '']])
+  expect(i.links).toEqual([{ a: 2, b: 3 }])
+  expect(i.strokes).toEqual([{ p: [[1, 2], [5, 6, 0.5]], c: 'ink', s: 2.6 }])
+})
+
+test('stored notes that cannot be used are set aside before the sample replaces them', () => {
+  localStorage.setItem(KEY, '{"sectors":[],"ideas":[{"id":1}]}')
+  const r = load()
+  expect(r.recovered).toBe(true)
+  expect(r.setAside).toBe(true)
+  expect(localStorage.getItem(BACKUP_KEY)).toBe('{"sectors":[],"ideas":[{"id":1}]}')
+})
+
+test('a first visit sets nothing aside', () => {
+  expect(load().setAside).toBe(false)
+  expect(localStorage.getItem(BACKUP_KEY)).toBeNull()
 })

@@ -101,3 +101,13 @@ test('strokes are replaced as a whole', () => {
   st().setStrokes(1, [{ p: [[0, 0], [5, 5]], c: 'red', s: 2 }])
   expect(game().strokes).toHaveLength(1)
 })
+
+test('a change made in another tab is picked up instead of being overwritten', () => {
+  const d = sampleData()
+  d.ideas[0].t = '다른 탭에서 고침'
+  localStorage.setItem(KEY, JSON.stringify(d))
+  window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: JSON.stringify(d) }))
+  expect(game().t).toBe('다른 탭에서 고침')
+  window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{bad' }))
+  expect(game().t).toBe('다른 탭에서 고침')
+})
