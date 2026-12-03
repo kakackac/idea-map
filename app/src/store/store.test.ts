@@ -1,0 +1,103 @@
+import { sampleData } from '../model/sample'
+import { KEY } from './persist'
+import { useStore } from './store'
+
+const st = () => useStore.getState()
+beforeEach(() => {
+  useStore.setState({ ...sampleData(), saveFailed: false })
+})
+const game = () => st().ideas.find((i) => i.id === 1)!
+
+test('a sector with ideas cannot be removed', () => {
+  expect(st().removeSector('dev')).toBe(false)
+  expect(st().sectors).toHaveLength(5)
+})
+
+test('an empty sector can be removed, but never the last one', () => {
+  const k = st().addSector('여행', 'study')
+  expect(st().sectors.at(-1)).toMatchObject({ k, name: '여행', tpl: 'study' })
+  expect(st().removeSector(k)).toBe(true)
+  expect(st().sectors).toHaveLength(5)
+  useStore.setState({ sectors: [st().sectors[0]], ideas: [] })
+  expect(st().removeSector('free')).toBe(false)
+})
+
+test('sectors can be renamed and moved', () => {
+  st().updateSector('dev', { name: '게임' })
+  st().moveSector('dev', -1)
+  expect(st().sectors.map((s) => s.name)).toEqual(['자유', '게임', '컨텐츠', '창업', '예술'])
+  st().moveSector('free', -1)
+  expect(st().sectors[0].k).toBe('free')
+})
+
+test('a new idea gets the question blocks of its sector template', () => {
+  const id = st().addIdea('dev', '새 게임')
+  const idea = st().ideas.find((i) => i.id === id)!
+  expect(idea.blocks.map((b) => b.title)).toEqual(['핵심', '타깃', '핵심 기능·재미', '구현', '참고작과 차별점', '다음 단계'])
+  const all = st().ideas.flatMap((i) => i.blocks.map((b) => b.id))
+  expect(new Set(all).size).toBe(all.length)
+})
+
+test('ideas can be renamed and removed', () => {
+  st().renameIdea(1, '새 제목')
+  expect(game().t).toBe('새 제목')
+  st().removeIdea(1)
+  expect(st().ideas.some((i) => i.id === 1)).toBe(false)
+})
+
+test('removing a block removes the links that mention it', () => {
+  const b = game().blocks.find((x) => x.title === '타깃')!
+  st().removeBlock(1, b.id)
+  expect(game().blocks.some((x) => x.id === b.id)).toBe(false)
+  expect(game().links).toHaveLength(2)
+})
+
+test('linking the same pair twice, in either order, removes the link', () => {
+  const [a, , , , b] = game().blocks.map((x) => x.id)
+  st().toggleLink(1, a, b)
+  expect(game().links).toHaveLength(5)
+  st().toggleLink(1, b, a)
+  expect(game().links).toHaveLength(4)
+  st().toggleLink(1, a, a)
+  expect(game().links).toHaveLength(4)
+})
+
+test('a new table block takes its preset and a fresh id', () => {
+  const id = st().addBlock(1, 'table', { x: 10, y: 20 }, { title: '예산', sum: true, cells: [['항목', '금액'], ['', '']] })
+  const b = game().blocks.find((x) => x.id === id)!
+  expect(b).toMatchObject({ type: 'table', title: '예산', sum: true, x: 10, y: 20, w: 320 })
+  expect(game().blocks.filter((x) => x.id === id)).toHaveLength(1)
+  expect(st().addBlock(1, 'text', { x: 0, y: 0 })).not.toBe(id)
+})
+
+test('placeBlocks lays out blocks that have no position and records heights', () => {
+  const n = game().blocks.length
+  st().placeBlocks(1, Array(n).fill(50))
+  expect(game().blocks.every((b) => b.x != null && b.y != null && b.h === 50)).toBe(true)
+  st().updateBlock(1, game().blocks[0].id, { x: 500, y: 600 })
+  st().placeBlocks(1, Array(n).fill(60))
+  expect(game().blocks[0]).toMatchObject({ x: 500, y: 600, h: 60 })
+})
+
+test('every change is written to storage', () => {
+  st().renameIdea(1, '저장됨')
+  expect(JSON.parse(localStorage.getItem(KEY)!).ideas[0].t).toBe('저장됨')
+  expect(st().saveFailed).toBe(false)
+})
+
+test('when storage is full the change stays in memory and saveFailed is set', () => {
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError')
+  })
+  st().renameIdea(1, '메모리에만')
+  spy.mockRestore()
+  expect(game().t).toBe('메모리에만')
+  expect(st().saveFailed).toBe(true)
+  st().renameIdea(1, '다시 저장')
+  expect(st().saveFailed).toBe(false)
+})
+
+test('strokes are replaced as a whole', () => {
+  st().setStrokes(1, [{ p: [[0, 0], [5, 5]], c: 'red', s: 2 }])
+  expect(game().strokes).toHaveLength(1)
+})
