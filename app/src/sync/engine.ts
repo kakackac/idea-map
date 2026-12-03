@@ -1,9 +1,12 @@
 import type { Data } from '../model/types'
-import { type Item, diff, flatten, keyOf, rebuild } from './items'
-import type { Remote, RemoteRow, SyncStatus } from './remote'
+import { type Item, canon, diff, flatten, keyOf, rebuild } from './items'
+import { Rejected, type Remote, type RemoteRow, type SyncStatus } from './remote'
 
 export const SYNC_KEY = 'idea-map-sync-v1'
 const RETRY_MS = 30_000
+const RETRY_MAX_MS = 10 * 60_000
+/** Rows the live connection failed to announce are picked up this often. */
+const POLL_MS = 5 * 60_000
 const CHUNK = 100
 const KINDS = ['sector', 'idea', 'block']
 
@@ -21,7 +24,8 @@ interface Options {
   userId: string
   getData(): Data
   setData(d: Data): void
-  subscribe(fn: () => void): () => void
+  /** `external` is true when the notes were replaced by what another tab saved, not by the person in this tab. */
+  subscribe(fn: (external?: boolean) => void): () => void
   storage: Storage
   onStatus(s: SyncStatus): void
   debounceMs?: number
@@ -34,6 +38,8 @@ export interface Engine {
   flush(): Promise<boolean>
   /** How many changes are waiting to be uploaded. */
   pending(): number
+  /** False until the first exchange with the server has worked: until then nothing on this device is in the account. */
+  linked(): boolean
 }
 
 function readMeta(storage: Storage): Meta {
@@ -68,11 +74,16 @@ export function createEngine(o: Options): Engine {
   let pushing: Promise<void> | null = null
   let pulling: Promise<void> | null = null
   let failed = false
+  let failures = 0
+  /** Items the server refused this session. They stay queued, but are not sent again until the next start. */
+  const refused = new Set<string>()
   let timer: ReturnType<typeof setTimeout> | null = null
   let retry: ReturnType<typeof setTimeout> | null = null
   const cleanup: (() => void)[] = []
 
   const saveMeta = () => {
+    // A stopped engine no longer owns the bookkeeping: a sign-out may have removed it, another tab may be writing it.
+    if (stopped) return
     const meta: Meta = { user: linked ? o.userId : null, cursor, dirty: [...dirty] }
     try {
       o.storage.setItem(SYNC_KEY, JSON.stringify(meta))
@@ -83,7 +94,7 @@ export function createEngine(o: Options): Engine {
   const report = () => {
     if (stopped) return
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false
-    o.onStatus(failed ? (offline ? 'offline' : 'error') : dirty.size || pushing || pulling ? 'syncing' : 'synced')
+    o.onStatus(failed ? (offline ? 'offline' : 'error') : refused.size ? 'error' : dirty.size || pushing || pulling ? 'syncing' : 'synced')
   }
   const mark = (keys: string[]) => {
     for (const k of keys) {
@@ -104,7 +115,18 @@ export function createEngine(o: Options): Engine {
     retry = setTimeout(() => {
       retry = null
       void sync()
-    }, RETRY_MS)
+    }, Math.min(RETRY_MS * 2 ** failures++, RETRY_MAX_MS))
+  }
+  const worked = () => {
+    failed = false
+    failures = 0
+  }
+  const halt = () => {
+    stopped = true
+    if (timer) clearTimeout(timer)
+    if (retry) clearTimeout(retry)
+    timer = retry = null
+    cleanup.splice(0).forEach((fn) => fn())
   }
 
   const heights = () => {
@@ -123,12 +145,29 @@ export function createEngine(o: Options): Engine {
     known = flatten(o.getData())
   }
 
-  const onLocalChange = () => {
+  const onLocalChange = (external?: boolean) => {
     if (applying || stopped) return
+    if (external) {
+      const meta = readMeta(o.storage)
+      if (linked && meta.user !== o.userId) {
+        // Another tab signed out (or someone else signed in there). Its notes are not this account's: stop here,
+        // or every note of the account would be queued for deletion.
+        halt()
+        return
+      }
+      // The other tab uploads its own edits. Take over what it has waiting, in case it is closed before it does.
+      known = flatten(o.getData())
+      mark(meta.dirty.filter((k) => !dirty.has(k)))
+      if (dirty.size) schedule()
+      report()
+      return
+    }
     const next = flatten(o.getData())
     const keys = diff(known, next)
     known = next
     if (!keys.length) return
+    // Changing a refused item again gives it another try.
+    for (const k of keys) refused.delete(k)
     mark(keys)
     saveMeta()
     report()
@@ -152,7 +191,7 @@ export function createEngine(o: Options): Engine {
         }
       } else if (r.data && typeof r.data === 'object') {
         const item: Item = { kind: r.kind, id: r.id, data: r.data }
-        if (!had || JSON.stringify(had.data) !== JSON.stringify(item.data)) {
+        if (!had || canon(had.data) !== canon(item.data)) {
           items.set(key, item)
           changed = true
         }
@@ -177,11 +216,20 @@ export function createEngine(o: Options): Engine {
     if (stopped) return Promise.resolve()
     pulling ??= (async () => {
       try {
+        // One exchange at a time: an answer asked for before an upload must not be applied after it.
+        if (pushing) await pushing
+        if (stopped) return
         if (!linked) await link()
-        else apply(await o.remote.pull(cursor), true)
-        failed = false
+        else {
+          const rows = await o.remote.pull(cursor)
+          if (stopped) return
+          apply(rows, true)
+        }
+        if (stopped) return
+        worked()
         saveMeta()
       } catch {
+        if (stopped) return
         failed = true
         scheduleRetry()
       } finally {
@@ -192,39 +240,54 @@ export function createEngine(o: Options): Engine {
     return pulling
   }
 
+  const itemFor = (k: string): Item => {
+    const it = known.get(k)
+    if (it) return it
+    const at = k.indexOf(':')
+    return { kind: k.slice(0, at) as Item['kind'], id: k.slice(at + 1), data: {}, deleted: true }
+  }
+  const waiting = () => [...dirty].filter((k) => !refused.has(k))
+
   const push = (): Promise<void> => {
-    if (stopped || !linked || !dirty.size) return pushing ?? Promise.resolve()
+    if (stopped || !linked || !waiting().length) return pushing ?? Promise.resolve()
     pushing ??= (async () => {
-      const keys = [...dirty]
-      const sent = new Map(keys.map((k) => [k, rev.get(k) ?? 0]))
-      const items = keys.map((k): Item => {
-        const it = known.get(k)
-        if (it) return it
-        const at = k.indexOf(':')
-        return { kind: k.slice(0, at) as Item['kind'], id: k.slice(at + 1), data: {}, deleted: true }
-      })
       let ok = true
       try {
-        for (let n = 0; n < items.length; n += CHUNK) {
-          const part = items.slice(n, n + CHUNK)
-          await o.remote.push(part)
+        if (pulling) await pulling
+        if (stopped) return
+        const sent = new Map(waiting().map((k) => [k, rev.get(k) ?? 0]))
+        const items = [...sent.keys()].map(itemFor)
+        const send = async (part: Item[]): Promise<void> => {
+          try {
+            await o.remote.push(part)
+          } catch (e) {
+            if (!(e instanceof Rejected)) throw e
+            if (stopped) return
+            // The server will not take this batch as it is. Find the item at fault, so the rest still goes up.
+            if (part.length === 1) refused.add(keyOf(part[0]))
+            else for (const it of part) await send([it])
+            return
+          }
           // Uploaded, unless it changed again while the upload was on its way.
           for (const it of part) {
             const k = keyOf(it)
             if ((rev.get(k) ?? 0) === sent.get(k)) dirty.delete(k)
           }
         }
-        failed = false
+        for (let n = 0; n < items.length && !stopped; n += CHUNK) await send(items.slice(n, n + CHUNK))
+        if (!stopped) worked()
       } catch {
         ok = false
-        failed = true
-        scheduleRetry()
+        if (!stopped) {
+          failed = true
+          scheduleRetry()
+        }
       } finally {
         pushing = null
         saveMeta()
         report()
       }
-      if (ok && dirty.size) schedule()
+      if (ok && waiting().length) schedule()
     })()
     report()
     return pushing
@@ -259,9 +322,11 @@ export function createEngine(o: Options): Engine {
       known = flatten(o.getData())
       saveMeta()
       cleanup.push(o.subscribe(onLocalChange))
-      cleanup.push(o.remote.subscribe((row) => !stopped && linked && apply([row], false)))
+      const wake = () => void sync()
+      cleanup.push(o.remote.subscribe((row) => !stopped && linked && apply([row], false), wake))
+      const poll = setInterval(() => (typeof document === 'undefined' || document.visibilityState === 'visible') && wake(), POLL_MS)
+      cleanup.push(() => clearInterval(poll))
       if (typeof window !== 'undefined') {
-        const wake = () => void sync()
         const visible = () => document.visibilityState === 'visible' && wake()
         window.addEventListener('online', wake)
         document.addEventListener('visibilitychange', visible)
@@ -273,21 +338,38 @@ export function createEngine(o: Options): Engine {
       report()
       await sync()
     },
-    stop() {
-      stopped = true
-      if (timer) clearTimeout(timer)
-      if (retry) clearTimeout(retry)
-      timer = retry = null
-      cleanup.splice(0).forEach((fn) => fn())
-    },
+    stop: halt,
     async flush() {
       if (timer) clearTimeout(timer)
       timer = null
+      if (pulling) await pulling
       if (!linked) await pull()
       if (pushing) await pushing
       await push()
       return linked && dirty.size === 0
     },
     pending: () => dirty.size,
+    linked: () => linked,
   }
+}
+
+/**
+ * Records edits made on a device that belongs to an account while nobody is signed in (the session ran out, or the page
+ * has only just opened), so the next sign-in uploads them instead of overwriting them. Returns a function that stops it.
+ */
+export function trackOffline(o: Pick<Options, 'getData' | 'subscribe' | 'storage'>): () => void {
+  let known = flatten(o.getData())
+  return o.subscribe((external) => {
+    const next = flatten(o.getData())
+    const keys = external ? [] : diff(known, next)
+    known = next
+    if (!keys.length) return
+    const meta = readMeta(o.storage)
+    if (!meta.user) return
+    try {
+      o.storage.setItem(SYNC_KEY, JSON.stringify({ ...meta, dirty: [...new Set([...meta.dirty, ...keys])] }))
+    } catch {
+      // storage full: the store reports that the notes themselves could not be saved
+    }
+  })
 }

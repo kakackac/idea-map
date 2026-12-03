@@ -48,8 +48,18 @@ export function flatten(d: Data): Map<string, Item> {
   return out
 }
 
+/** JSON with object keys in a fixed order: the server's jsonb column does not keep the order they were sent in. */
+export function canon(x: unknown): string {
+  if (Array.isArray(x)) return '[' + x.map((v) => canon(v === undefined ? null : v)).join(',') + ']'
+  if (typeof x === 'object' && x !== null) {
+    const o = x as Record<string, unknown>
+    return '{' + Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}'
+  }
+  return JSON.stringify(x) ?? 'null'
+}
+
 const same = (a: Item | undefined, b: Item | undefined) =>
-  a === b || (!!a && !!b && !!a.deleted === !!b.deleted && JSON.stringify(a.data) === JSON.stringify(b.data))
+  a === b || (!!a && !!b && !!a.deleted === !!b.deleted && (a.data === b.data || canon(a.data) === canon(b.data)))
 
 /** Keys that were added, removed or changed between two flattened states. */
 export function diff(a: Map<string, Item>, b: Map<string, Item>): string[] {

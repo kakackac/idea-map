@@ -11,8 +11,14 @@ export interface Remote {
   pull(since: string | null): Promise<RemoteRow[]>
   /** Stores the items (insert or overwrite) and returns them as stored. */
   push(items: Item[]): Promise<RemoteRow[]>
-  /** Calls `onRow` for every row another device (or this one) stores from now on. Returns a function that stops it. */
-  subscribe(onRow: (row: RemoteRow) => void): () => void
+  /**
+   * Calls `onRow` for every row another device (or this one) stores from now on, and `onConnect` each time the live
+   * connection is (re)established, since rows stored while it was down were not announced. Returns a function that stops it.
+   */
+  subscribe(onRow: (row: RemoteRow) => void, onConnect?: () => void): () => void
 }
+
+/** Thrown by `push` when the server refuses the items themselves (too large, malformed): sending them again will not help. */
+export class Rejected extends Error {}
 
 export type SyncStatus = 'off' | 'syncing' | 'synced' | 'offline' | 'error'

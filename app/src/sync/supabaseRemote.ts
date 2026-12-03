@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Item } from './items'
-import type { Remote, RemoteRow } from './remote'
+import { Rejected, type Remote, type RemoteRow } from './remote'
 
 const COLS = 'kind,id,data,deleted,updated_at'
 const PAGE = 1000
@@ -21,18 +21,21 @@ export function supabaseRemote(client: SupabaseClient, userId: string): Remote {
     },
     async push(items: Item[]) {
       const rows = items.map((i) => ({ user_id: userId, kind: i.kind, id: i.id, data: i.data, deleted: !!i.deleted }))
-      const { data, error } = await client.from('items').upsert(rows, { onConflict: 'user_id,kind,id' }).select(COLS)
-      if (error) throw error
+      const { data, error, status } = await client.from('items').upsert(rows, { onConflict: 'user_id,kind,id' }).select(COLS)
+      // 4xx other than sign-in, timeout and rate-limit answers means these rows will never be accepted as they are.
+      if (error) throw status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status) ? new Rejected(error.message) : error
       return (data ?? []) as RemoteRow[]
     },
-    subscribe(onRow) {
+    subscribe(onRow, onConnect) {
       const channel = client
         .channel('items:' + userId)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'user_id=eq.' + userId }, (payload) => {
           const row = payload.new as Partial<RemoteRow> | null
           if (row && typeof row.kind === 'string' && typeof row.id === 'string') onRow(row as RemoteRow)
         })
-        .subscribe()
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') onConnect?.()
+        })
       return () => void client.removeChannel(channel)
     },
   }

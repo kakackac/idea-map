@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { sampleData } from '../model/sample'
 import type { Data } from '../model/types'
 import { save } from '../store/persist'
-import { useStore } from '../store/store'
-import { type Engine, SYNC_KEY, createEngine } from './engine'
+import { otherTab, useStore } from '../store/store'
+import { type Engine, SYNC_KEY, createEngine, trackOffline } from './engine'
 import type { Remote, SyncStatus } from './remote'
 
 export type Provider = 'google' | 'apple' | 'kakao' | 'custom:naver'
@@ -42,6 +42,18 @@ let makeRemote: (userId: string) => Remote = () => {
 }
 let engine: Engine | null = null
 let unsubscribe: (() => void) | null = null
+let untrack: (() => void) | null = null
+
+const getData = (): Data => ({ sectors: useStore.getState().sectors, ideas: useStore.getState().ideas })
+const subscribe = (fn: (external?: boolean) => void) => useStore.subscribe(() => fn(otherTab.applying))
+
+/** Sync is running for someone, or it is not: then edits are only noted down for the next sign-in. */
+const setEngine = (e: Engine | null) => {
+  engine?.stop()
+  engine = e
+  untrack?.()
+  untrack = !e && client ? trackOffline({ getData, subscribe, storage: localStorage }) : null
+}
 
 const setNotes = (d: Data) => {
   useStore.setState({ sectors: d.sectors, ideas: d.ideas })
@@ -50,8 +62,7 @@ const setNotes = (d: Data) => {
 
 /** Sign-out and account deletion leave the device as a fresh install: the example notes and no sync bookkeeping. */
 const resetDevice = () => {
-  engine?.stop()
-  engine = null
+  setEngine(null)
   localStorage.removeItem(SYNC_KEY)
   setNotes(sampleData())
   useSession.setState({ user: null, status: 'off', pending: 0 })
@@ -59,17 +70,16 @@ const resetDevice = () => {
 
 const startFor = (u: AuthUser) => {
   if (useSession.getState().user?.id === u.id && engine) return
-  engine?.stop()
   const mine = createEngine({
     remote: makeRemote(u.id),
     userId: u.id,
-    getData: () => ({ sectors: useStore.getState().sectors, ideas: useStore.getState().ideas }),
+    getData,
     setData: setNotes,
-    subscribe: (fn) => useStore.subscribe(fn),
+    subscribe,
     storage: localStorage,
     onStatus: (status) => engine === mine && useSession.setState({ status, pending: mine.pending() }),
   })
-  engine = mine
+  setEngine(mine)
   useSession.setState({ user: { id: u.id, email: u.email ?? null }, status: 'syncing', pending: mine.pending() })
   void mine.start()
 }
@@ -90,13 +100,21 @@ export const useSession = create<SessionState>()(() => ({
   async signOut(force) {
     if (!client) return 'done'
     const clean = engine ? await engine.flush().catch(() => false) : true
+    // Signing out here must not sign the person out of their other devices.
+    const leave = () => client!.auth.signOut({ scope: 'local' }).catch(() => {})
+    if (engine && !engine.linked()) {
+      // Nothing on this device ever reached the account, so there is no copy to come back to: the notes stay here.
+      setEngine(null)
+      await leave()
+      useSession.setState({ user: null, status: 'off', pending: 0 })
+      return 'done'
+    }
     if (!clean && !force) {
       useSession.setState({ pending: engine?.pending() ?? 0 })
       return 'unsynced'
     }
-    engine?.stop()
-    engine = null
-    await client.auth.signOut().catch(() => {})
+    setEngine(null)
+    await leave()
     resetDevice()
     return 'done'
   },
@@ -109,8 +127,7 @@ export const useSession = create<SessionState>()(() => ({
     } catch {
       return false
     }
-    engine?.stop()
-    engine = null
+    setEngine(null)
     // The account is gone on the server; this only forgets the session kept on this device.
     await client.auth.signOut({ scope: 'local' }).catch(() => {})
     resetDevice()
@@ -122,23 +139,20 @@ export const useSession = create<SessionState>()(() => ({
 export function initSession(c: AuthClient | null, remoteFor: (userId: string) => Remote): void {
   unsubscribe?.()
   unsubscribe = null
-  engine?.stop()
-  engine = null
   client = c
+  setEngine(null)
   makeRemote = remoteFor
   useSession.setState({ available: !!c, user: null, status: 'off', pending: 0 })
   if (!c) return
   const { data } = c.auth.onAuthStateChange((_event, session) => {
-    // Supabase asks that its own methods are not called from inside this callback, so the work is deferred.
+    // Signed out elsewhere or the session expired: stop syncing at once, before anything another tab does to the
+    // notes can be mistaken for edits. The notes and the queue stay on the device.
+    if (!session?.user) setEngine(null)
+    // Supabase asks that its own methods are not called from inside this callback, so starting is deferred.
     setTimeout(() => {
       if (client !== c) return
       if (session?.user) startFor(session.user)
-      else if (useSession.getState().user) {
-        // Signed out elsewhere or the session expired: stop syncing, keep the notes and the queue on the device.
-        engine?.stop()
-        engine = null
-        useSession.setState({ user: null, status: 'off', pending: 0 })
-      }
+      else if (useSession.getState().user) useSession.setState({ user: null, status: 'off', pending: 0 })
     }, 0)
   })
   unsubscribe = () => data.subscription.unsubscribe()

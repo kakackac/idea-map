@@ -87,3 +87,9 @@ test('ideas and blocks are ordered by id, sectors by position', () => {
   expect(out.ideas.map((i) => i.id)).toEqual([1, 2, 3, 4, 5, 6])
   expect(out.ideas[0].blocks.map((b) => b.id)).toEqual(d.ideas[0].blocks.map((b) => b.id))
 })
+
+test('the same data with its fields in another order is not a change', () => {
+  const a = flatten(sampleData())
+  const b = new Map([...a].map(([k, v]) => [k, { ...v, data: Object.fromEntries(Object.entries(v.data).reverse()) }]))
+  expect(diff(a, b)).toEqual([])
+})

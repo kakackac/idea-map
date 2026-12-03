@@ -157,11 +157,20 @@ export const useStore = create<State>()((set, get) => {
   }
 })
 
+/** True while the notes are being replaced by what another tab saved: sync must not take that for an edit made here. */
+export const otherTab = { applying: false }
+
 // Another tab saved: take its notes, so this tab's next save does not undo them.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY) return
     const data = parseStored(e.newValue)
-    if (data) useStore.setState(data)
+    if (!data) return
+    otherTab.applying = true
+    try {
+      useStore.setState(data)
+    } finally {
+      otherTab.applying = false
+    }
   })
 }

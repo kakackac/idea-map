@@ -13,6 +13,7 @@ function fakes() {
     rpcError: null as null | { message: string },
     signedOut: 0,
     oauth: [] as unknown[],
+    signOutArgs: [] as unknown[],
     auth: {
       onAuthStateChange: (fn: typeof cb) => {
         cb = fn
@@ -22,7 +23,8 @@ function fakes() {
         client.oauth.push(a)
         return { error: null }
       },
-      signOut: async () => {
+      signOut: async (a?: unknown) => {
+        client.signOutArgs.push(a)
         client.signedOut++
         return { error: null }
       },
@@ -55,6 +57,7 @@ const signedIn = async (f: ReturnType<typeof fakes>) => {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   useStore.setState({ ...sampleData(), saveFailed: false })
 })
 afterEach(async () => {
@@ -153,4 +156,45 @@ test('account deletion signs out and clears the device', async () => {
   expect(localStorage.getItem(SYNC_KEY)).toBeNull()
   expect(useStore.getState().ideas.find((i) => i.id === 1)!.t).toBe('중력을 돌리는 퍼즐 게임')
   expect(JSON.parse(localStorage.getItem(KEY)!).ideas.find((i: { id: number }) => i.id === 1).t).toBe('중력을 돌리는 퍼즐 게임')
+})
+
+test('signing out here leaves other devices signed in', async () => {
+  const f = fakes()
+  await signedIn(f)
+  await useSession.getState().signOut()
+  expect(f.client.signOutArgs).toEqual([{ scope: 'local' }])
+})
+
+test('edits made after the session ended are uploaded when signing in again', async () => {
+  const f = fakes()
+  await signedIn(f)
+  f.emit('SIGNED_OUT', null)
+  await vi.waitFor(() => expect(useSession.getState().user).toBeNull())
+  useStore.getState().renameIdea(1, '로그인이 풀린 뒤 고침')
+  f.emit('SIGNED_IN', { user: { id: 'u1', email: 'a@example.com' } })
+  await vi.waitFor(() => expect(f.server.rows.get('idea:1')!.data.t).toBe('로그인이 풀린 뒤 고침'))
+  expect(useStore.getState().ideas.find((i) => i.id === 1)!.t).toBe('로그인이 풀린 뒤 고침')
+})
+
+test('sync stops the moment the session ends', async () => {
+  const f = fakes()
+  await signedIn(f)
+  f.emit('SIGNED_OUT', null)
+  // What a sign-out in another tab does next, before any timer of this tab has run.
+  localStorage.removeItem(SYNC_KEY)
+  useStore.setState({ ideas: [] })
+  await new Promise((r) => setTimeout(r, 20))
+  expect(localStorage.getItem(SYNC_KEY)).toBeNull()
+})
+
+test('signing out before the notes ever reached the account keeps them on the device', async () => {
+  const f = fakes()
+  f.server.failing = true
+  initSession(f.client as unknown as AuthClient, f.makeRemote)
+  f.emit('SIGNED_IN', { user: { id: 'u1', email: 'a@example.com' } })
+  await vi.waitFor(() => expect(['error', 'offline']).toContain(useSession.getState().status))
+  useStore.getState().renameIdea(1, '아직 계정에 없는 노트')
+  expect(await useSession.getState().signOut()).toBe('done')
+  expect(useSession.getState().user).toBeNull()
+  expect(useStore.getState().ideas.find((i) => i.id === 1)!.t).toBe('아직 계정에 없는 노트')
 })
