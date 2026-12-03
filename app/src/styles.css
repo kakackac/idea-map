@@ -35,6 +35,10 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .ideas button { flex: none; border-radius: 12px 12px 0 0; border-bottom: 0; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--grid); color: var(--mute); }
 .ideas button[aria-selected=true] { background: var(--paper); color: var(--ink); font-weight: 700; min-height: 48px; }
 .top .acct { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; }
+.acct .avatar { width: 26px; height: 26px; margin-left: -6px; border-radius: 50%; display: grid; place-items: center; background: #4f6ef7; color: #fff; font-size: 13px; font-weight: 700; flex: none; }
+.acct .who { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct .state { display: inline-flex; align-items: center; gap: 6px; opacity: 0.75; font-size: 0.9em; white-space: nowrap; }
+@media (max-width: 720px) { .acct .who { display: none; } }
 .acct i { width: 9px; height: 9px; border-radius: 50%; background: #16a34a; }
 .acct.warn i { background: #f0a000; }
 .prov { display: flex; align-items: center; gap: 12px; }

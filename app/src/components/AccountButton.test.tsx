@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { useSession } from '../sync/session'
@@ -56,7 +56,7 @@ test('the account dialog shows who is signed in', async () => {
   useSession.setState({ available: true, user: me, status: 'synced' })
   show()
   await userEvent.click(screen.getByRole('button', { name: /모두 저장됨/ }))
-  expect(screen.getByText('me@example.com')).toBeInTheDocument()
+  expect(within(screen.getByRole('dialog')).getByText('me@example.com')).toBeInTheDocument()
 })
 
 test('signing out with unsynced changes warns, then can go ahead', async () => {
@@ -84,4 +84,18 @@ test('account deletion needs the word typed first', async () => {
   await userEvent.click(go)
   expect(deleteAccount).toHaveBeenCalled()
   expect(await screen.findByRole('alert')).toHaveTextContent('탈퇴하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')
+})
+
+test('signed in: the header shows whose account it is', () => {
+  useSession.setState({ available: true, user: me, status: 'synced', pending: 0 })
+  show()
+  const b = screen.getByRole('button', { name: /me@example\.com/ })
+  expect(b).toHaveTextContent('M')
+  expect(b).toHaveTextContent('모두 저장됨')
+})
+
+test('signed in without an email (some providers give none) still shows an account', () => {
+  useSession.setState({ available: true, user: { id: 'u1', email: null }, status: 'synced', pending: 0 })
+  show()
+  expect(screen.getByRole('button', { name: /내 계정/ })).toBeInTheDocument()
 })
