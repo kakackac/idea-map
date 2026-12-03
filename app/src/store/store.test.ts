@@ -111,3 +111,11 @@ test('a change made in another tab is picked up instead of being overwritten', (
   window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{bad' }))
   expect(game().t).toBe('다른 탭에서 고침')
 })
+
+test('new ideas and blocks get ids that will not collide with another device', () => {
+  const idea = st().addIdea('dev', 'x')
+  const block = st().addBlock(1, 'text', { x: 0, y: 0 })
+  expect(idea).toBeGreaterThan(1e12)
+  expect(block).toBeGreaterThan(1e12)
+  expect(st().ideas.find((i) => i.id === idea)!.blocks.every((b) => b.id > 1e12)).toBe(true)
+})

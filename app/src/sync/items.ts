@@ -1,0 +1,78 @@
+import { sampleData } from '../model/sample'
+import type { Block, Data, Idea, Sector } from '../model/types'
+import { repairData } from '../store/persist'
+
+/**
+ * The unit that travels between devices: one sector, one idea (title, links, pen strokes) or one block.
+ * Two devices changing different items never overwrite each other.
+ */
+export interface Item {
+  kind: 'sector' | 'idea' | 'block'
+  /** Sector key, idea id, or `${ideaId}:${blockId}` for a block. */
+  id: string
+  data: Record<string, unknown>
+  deleted?: boolean
+}
+
+export const keyOf = (i: Pick<Item, 'kind' | 'id'>): string => i.kind + ':' + i.id
+
+export function flatten(d: Data): Map<string, Item> {
+  const out = new Map<string, Item>()
+  const put = (i: Item) => out.set(keyOf(i), i)
+  d.sectors.forEach((s, pos) => put({ kind: 'sector', id: s.k, data: { name: s.name, c: s.c, tpl: s.tpl, pos } }))
+  for (const i of d.ideas) {
+    put({ kind: 'idea', id: String(i.id), data: { s: i.s, t: i.t, auto: i.auto, links: i.links, strokes: i.strokes } })
+    for (const b of i.blocks) {
+      // The measured height belongs to the device (fonts and zoom differ), so it does not travel.
+      const { h: _h, ...rest } = b
+      put({ kind: 'block', id: i.id + ':' + b.id, data: rest })
+    }
+  }
+  return out
+}
+
+const same = (a: Item | undefined, b: Item | undefined) =>
+  a === b || (!!a && !!b && !!a.deleted === !!b.deleted && JSON.stringify(a.data) === JSON.stringify(b.data))
+
+/** Keys that were added, removed or changed between two flattened states. */
+export function diff(a: Map<string, Item>, b: Map<string, Item>): string[] {
+  const out: string[] = []
+  for (const [k, v] of b) if (!same(a.get(k), v)) out.push(k)
+  for (const k of a.keys()) if (!b.has(k)) out.push(k)
+  return out
+}
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+/** Puts items back together as notes. Anything deleted, malformed or orphaned is left out; heights are per device. */
+export function rebuild(items: Iterable<Item>, heights?: Map<string, number>): Data {
+  const sectors: (Sector & { pos: number })[] = []
+  const ideas = new Map<number, Idea>()
+  const blocks: { idea: number; key: string; b: Block }[] = []
+  for (const it of items) {
+    if (it.deleted || !isObj(it.data)) continue
+    const d = it.data
+    if (it.kind === 'sector') {
+      if (typeof d.name !== 'string') continue
+      sectors.push({ ...(d as unknown as Sector), k: it.id, pos: typeof d.pos === 'number' ? d.pos : 1e9 })
+    } else if (it.kind === 'idea') {
+      const id = Number(it.id)
+      if (!Number.isSafeInteger(id) || typeof d.s !== 'string') continue
+      ideas.set(id, { ...(d as unknown as Idea), id, blocks: [] })
+    } else if (it.kind === 'block') {
+      const [idea, id] = it.id.split(':').map(Number)
+      if (!Number.isSafeInteger(idea) || !Number.isSafeInteger(id) || typeof d.type !== 'string') continue
+      blocks.push({ idea, key: keyOf(it), b: { ...(d as unknown as Block), id } })
+    }
+  }
+  for (const { idea, key, b } of blocks.sort((x, y) => x.b.id - y.b.id)) {
+    const h = heights?.get(key)
+    ideas.get(idea)?.blocks.push(h ? { ...b, h } : b)
+  }
+  sectors.sort((a, b) => a.pos - b.pos || a.k.localeCompare(b.k))
+  const data: Data = {
+    sectors: sectors.length ? sectors.map(({ pos: _pos, ...s }) => s) : sampleData().sectors,
+    ideas: [...ideas.values()].sort((a, b) => a.id - b.id),
+  }
+  return repairData(data)
+}

@@ -5,11 +5,12 @@ import type { Block, Data, Idea, TemplateKey } from './types'
 export function sampleData(): Data {
   let uid = 100
   const id = () => ++uid
-  const mk = (n: number, s: TemplateKey, t: string, answers: string[][], extra: Block[] = []): Idea => ({
+  // Extra blocks are made after the template blocks so that ids rise in the order blocks appear on the note.
+  const mk = (n: number, s: TemplateKey, t: string, answers: string[][], extra: () => Block[] = () => []): Idea => ({
     id: n,
     s,
     t,
-    blocks: [...blocksFromTemplate(s, id, answers), ...extra],
+    blocks: [...blocksFromTemplate(s, id, answers), ...extra()],
     links: [],
     strokes: [],
   })
@@ -22,7 +23,7 @@ export function sampleData(): Data {
       ['Unity 2D', '회전 연출 0.3초, 카메라도 같이 회전', '레벨 에디터 필요'],
       ['위아래만 바뀌는 게임은 많지만 4방향은 드묾', '물체끼리 연쇄 낙하'],
       ['회전 + 낙하만 되는 방 1개 만들기', '__친구 3명__에게 테스트'],
-    ], [
+    ], () => [
       makeBlock(id(), 'math', '예상 매출', ['가격 12,000원 × 판매 3,000장 × 정산 70%', '12000 * 3000 * 0.7'], 'g'),
       makeBlock(id(), 'chart', '개발 기간 (주)', [], 'b', { kind: 'bar', rows: [['프로토타입', '3'], ['레벨 40개', '10'], ['아트·사운드', '8'], ['출시 준비', '4']] }),
       makeBlock(id(), 'table', '월드 구성', [], 'o', { sum: true, cells: [['월드', '새 장치', '방 수'], ['1 창고', '상자', '10'], ['2 수로', '물', '10'], ['3 공장', '컨베이어', '10'], ['4 탑', '적', '10']] }),
@@ -43,7 +44,7 @@ export function sampleData(): Data {
       [],
       [],
       [],
-    ], [
+    ], () => [
       makeBlock(id(), 'chart', '채널별 예상 비중', [], 'p', { kind: 'pie', rows: [['쇼츠', '60'], ['릴스', '30'], ['틱톡', '10']] }),
     ]),
     mk(4, 'biz', '인디 게임 굿즈 소량 제작', [
@@ -53,7 +54,7 @@ export function sampleData(): Data {
       ['소량 전문', '디자인 템플릿 제공'],
       ['건당 수수료 15%'],
       ['인디 개발자 5명 인터뷰'],
-    ], [
+    ], () => [
       makeBlock(id(), 'chart', '월 주문 목표', [], 'g', { kind: 'line', rows: [['1월', '4'], ['2월', '7'], ['3월', '12'], ['4월', '20']] }),
     ]),
     mk(5, 'art', '도시의 밤 픽셀아트 연작', [

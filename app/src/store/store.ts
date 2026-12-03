@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { newId } from '../lib/id'
 import { masonry } from '../lib/layout'
 import { COLORS, SECTOR_COLORS, TYPES, blocksFromTemplate, makeBlock } from '../model/templates'
 import type { Block, BlockType, Idea, Preset, Sector, Stroke, TemplateKey } from '../model/types'
@@ -40,10 +41,15 @@ export const useStore = create<State>()((set, get) => {
     if (!ideas.some((i) => i.id === id)) return
     commit({ ideas: ideas.map((i) => (i.id === id ? fn(i) : i)) })
   }
+  /** A maker of block ids unused anywhere in the notes (and not handed out twice by the same maker). */
   const nextBlockId = () => {
-    let max = 100
-    for (const i of get().ideas) for (const b of i.blocks) if (b.id > max) max = b.id
-    return () => ++max
+    const used = new Set<number>()
+    for (const i of get().ideas) for (const b of i.blocks) used.add(b.id)
+    return () => {
+      const id = newId((n) => used.has(n))
+      used.add(id)
+      return id
+    }
   }
 
   const first = load()
@@ -82,7 +88,7 @@ export const useStore = create<State>()((set, get) => {
     addIdea(sectorKey, title) {
       const { sectors, ideas } = get()
       const sector = sectors.find((s) => s.k === sectorKey) ?? sectors[0]
-      const id = Math.max(Date.now(), ...ideas.map((i) => i.id + 1))
+      const id = newId((n) => ideas.some((i) => i.id === n))
       const idea: Idea = { id, s: sector.k, t: title, blocks: blocksFromTemplate(sector.tpl, nextBlockId()), links: [], strokes: [] }
       commit({ ideas: [...ideas, idea] })
       return id

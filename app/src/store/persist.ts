@@ -61,7 +61,7 @@ function repairBlock(b: Block): Block | null {
 }
 
 /** Fills in or drops anything an older, partly written or hand-edited copy may hold, so the screens can rely on the shape. */
-function repair(d: Data): Data {
+export function repairData(d: Data): Data {
   const sectors: Sector[] = d.sectors.map((s, k) => ({
     ...s,
     c: typeof s.c === 'string' ? s.c : SECTOR_COLORS[k % SECTOR_COLORS.length],
@@ -98,7 +98,7 @@ export function load(): { data: Data; recovered: boolean; setAside: boolean } {
   try {
     raw = localStorage.getItem(KEY)
     const parsed: unknown = raw ? JSON.parse(raw) : null
-    if (isData(parsed)) return { data: repair(parsed), recovered: false, setAside: false }
+    if (isData(parsed)) return { data: repairData(parsed), recovered: false, setAside: false }
   } catch {
     // unreadable storage or broken JSON: fall through to the sample
   }
@@ -118,7 +118,7 @@ export function load(): { data: Data; recovered: boolean; setAside: boolean } {
 export function parseStored(raw: string | null): Data | null {
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : null
-    return isData(parsed) ? repair(parsed) : null
+    return isData(parsed) ? repairData(parsed) : null
   } catch {
     return null
   }
