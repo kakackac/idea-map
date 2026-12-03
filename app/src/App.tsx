@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppPage } from './pages/AppPage'
 import { Landing } from './pages/Landing'
@@ -18,11 +18,13 @@ export function AppRoutes() {
 
 /** Hash addresses (#/app/…) work on any static host and inside an app wrapper without server set-up. */
 export default function App() {
+  // The single-file preview runs inside a frame whose address must not change, so it keeps the route in memory.
+  const Router = import.meta.env.MODE === 'preview' ? MemoryRouter : HashRouter
   return (
     <ErrorBoundary>
-      <HashRouter>
+      <Router>
         <AppRoutes />
-      </HashRouter>
+      </Router>
     </ErrorBoundary>
   )
 }
