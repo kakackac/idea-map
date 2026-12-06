@@ -37,12 +37,14 @@ interface Props {
   /** Called with the strokes as they were, just before ink is added or rubbed out. */
   onInkChange(before: Stroke[]): void
   frame: RefObject<HTMLElement | null>
+  /** A block to point out, when a search led here. */
+  found?: number | null
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
 
 /** The free-placement sheet: move, resize, connect and draw. One Pointer Events path for finger, pen and mouse. */
-export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, onInkChange, frame }: Props) {
+export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, onInkChange, frame, found }: Props) {
   const store = useStore.getState
   const world = useRef<HTMLDivElement>(null)
   const liveG = useRef<SVGGElement>(null)
@@ -444,7 +446,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
           editing === b.id ? (
             <BlockEditor key={b.id} ideaId={idea.id} block={b} zoom={z} onClose={() => setEditing(null)} />
           ) : (
-            <BlockView key={b.id} block={b} handles onCheck={(line) => store().toggleCheck(idea.id, b.id, line)} className={(live?.id === b.id ? 'drag' : '') + (linkFrom === b.id ? ' src' : '')} />
+            <BlockView key={b.id} block={b} handles onCheck={(line) => store().toggleCheck(idea.id, b.id, line)} className={(live?.id === b.id ? 'drag' : '') + (linkFrom === b.id ? ' src' : '') + (found === b.id ? ' found' : '')} />
           ),
         )}
         <InkLayer strokes={shown.strokes} liveRef={liveG} />

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AccountButton } from '../components/AccountButton'
+import { Icon } from '../components/Icon'
 import { IdeaTabs } from '../components/IdeaTabs'
 import { NewIdeaDialog } from '../components/NewIdeaDialog'
 import { NoteView } from '../components/NoteView'
 import { Overview } from '../components/Overview'
 import { SectorDialog } from '../components/SectorDialog'
+import { SearchDialog } from '../components/SearchDialog'
 import { SectorNav } from '../components/SectorNav'
 import { useStore } from '../store/store'
 import { useSession } from '../sync/session'
@@ -30,6 +32,26 @@ export function AppPage() {
   const [newIdea, setNewIdea] = useState(false)
   const [armed, setArmed] = useState(false)
   const [startEdit, setStartEdit] = useState<{ idea: number; block: number } | null>(null)
+  const [searching, setSearching] = useState(false)
+  const [found, setFound] = useState<{ idea: number; block: number | null } | null>(null)
+
+  // Ctrl/⌘ + K opens search from anywhere in the app.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearching(true)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+  // The block a search led to stays marked for a moment.
+  useEffect(() => {
+    if (!found) return
+    const t = setTimeout(() => setFound(null), 4000)
+    return () => clearTimeout(t)
+  }, [found])
 
   useEffect(() => {
     if (!armed) return
@@ -45,6 +67,10 @@ export function AppPage() {
       <div className="top">
         <h1><Link to="/">아이디어 정리 맵</Link></h1>
         <SectorNav sectors={sectors} ideas={ideas} current={sector.k} onPick={(k) => go(k)} onNew={() => setSecDlg('new')} />
+        <button type="button" className="find" onClick={() => setSearching(true)} title="검색 (Ctrl+K)">
+          <Icon d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20" />
+          <span>검색</span>
+        </button>
         <AccountButton />
       </div>
       {saveFailed && <p className="notice" role="alert">저장 공간이 부족해 이 기기에 저장하지 못했어요. 사진을 줄이거나 내보내기로 보관해 주세요.</p>}
@@ -52,7 +78,7 @@ export function AppPage() {
       <IdeaTabs ideas={list} current={idea?.id ?? null} onAll={() => go(sector.k)} onPick={(id) => go(sector.k, id)} onNew={() => setNewIdea(true)} />
 
       {idea ? (
-        <NoteView key={idea.id} idea={idea} sector={sector} startEditing={startEdit?.idea === idea.id ? startEdit.block : null} />
+        <NoteView key={idea.id} idea={idea} sector={sector} startEditing={startEdit?.idea === idea.id ? startEdit.block : null} found={found?.idea === idea.id ? found.block : null} />
       ) : (
         <main className="sheet all">
           <Overview ideas={list} sector={sector} onPick={(id) => go(sector.k, id)} onNew={() => setNewIdea(true)} />
@@ -105,6 +131,16 @@ export function AppPage() {
               setSecDlg(null)
               go(store().sectors[0].k)
             }
+          }}
+        />
+      )}
+      {searching && (
+        <SearchDialog
+          onClose={() => setSearching(false)}
+          onPick={(h) => {
+            setSearching(false)
+            setFound({ idea: h.ideaId, block: h.blockId })
+            go(h.sector, h.ideaId)
           }}
         />
       )}

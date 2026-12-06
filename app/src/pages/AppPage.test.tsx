@@ -109,3 +109,24 @@ test('deleting a block offers to put it back', async () => {
   expect(count()).toBe(n)
   expect(screen.queryByText('블록을 지웠어요')).not.toBeInTheDocument()
 })
+
+test('search finds a line in another sector and opens that note at the block', async () => {
+  const user = userEvent.setup()
+  const { container } = open('/app/free')
+  await user.click(screen.getByRole('button', { name: '검색' }))
+  await user.type(screen.getByRole('searchbox', { name: '노트 검색' }), '90도')
+  const hit = await screen.findByRole('button', { name: /90도씩 돌려/ })
+  expect(hit).toHaveTextContent('중력을 돌리는 퍼즐 게임')
+  await user.click(hit)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('tab', { name: '중력을 돌리는 퍼즐 게임' })).toHaveAttribute('aria-selected', 'true')
+  expect(container.querySelector('.blk[data-b="101"]')).toHaveClass('found')
+})
+
+test('a search with no match says so', async () => {
+  const user = userEvent.setup()
+  open('/app/dev')
+  await user.click(screen.getByRole('button', { name: '검색' }))
+  await user.type(screen.getByRole('searchbox', { name: '노트 검색' }), '없는말없는말')
+  expect(screen.getByText('찾은 것이 없어요.')).toBeInTheDocument()
+})

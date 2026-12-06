@@ -14,10 +14,48 @@ const show = () =>
   )
 const me = { id: 'u1', email: 'me@example.com' }
 
-test('nothing is offered when the app has no server', () => {
+test('without a server there is no sign-in, but settings are still there', async () => {
   useSession.setState({ available: false })
-  const { container } = show()
-  expect(container).toBeEmptyDOMElement()
+  show()
+  expect(screen.queryByRole('button', { name: '로그인' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: '설정' }))
+  const dlg = screen.getByRole('dialog', { name: '설정' })
+  expect(within(dlg).queryByRole('button', { name: '로그인' })).toBeNull()
+  expect(within(dlg).getByRole('radiogroup', { name: '화면 모드' })).toBeInTheDocument()
+})
+
+test('settings choose light or dark, and the choice is kept', async () => {
+  useSession.setState({ available: false })
+  show()
+  await userEvent.click(screen.getByRole('button', { name: '설정' }))
+  expect(screen.getByRole('radio', { name: '시스템 설정' })).toBeChecked()
+  await userEvent.click(screen.getByRole('radio', { name: '다크' }))
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  expect(localStorage.getItem('idea-map-theme')).toBe('dark')
+  await userEvent.click(screen.getByRole('radio', { name: '라이트' }))
+  expect(document.documentElement.dataset.theme).toBe('light')
+  await userEvent.click(screen.getByRole('radio', { name: '시스템 설정' }))
+  expect(document.documentElement.dataset.theme).toBeUndefined()
+  localStorage.removeItem('idea-map-theme')
+})
+
+test('signed out: settings also lead to signing in', async () => {
+  useSession.setState({ available: true, user: null })
+  show()
+  await userEvent.click(screen.getByRole('button', { name: '설정' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: '설정' })).getByRole('button', { name: '로그인' }))
+  expect(screen.getByRole('button', { name: 'Google로 계속하기' })).toBeInTheDocument()
+})
+
+test('signed in: the account button opens settings, with the screen mode and the account', async () => {
+  useSession.setState({ available: true, user: me, status: 'synced' })
+  show()
+  expect(screen.queryByRole('button', { name: '설정' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: /me@example\.com/ }))
+  const dlg = screen.getByRole('dialog', { name: '설정' })
+  expect(within(dlg).getByRole('radio', { name: '다크' })).toBeInTheDocument()
+  expect(within(dlg).getByText('me@example.com')).toBeInTheDocument()
+  expect(within(dlg).getByRole('button', { name: '로그아웃' })).toBeInTheDocument()
 })
 
 test('signed out: 로그인 opens the four ways to sign in', async () => {

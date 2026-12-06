@@ -14,7 +14,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const firstZoom = () => clamp(Math.round(((Math.min(window.innerWidth, 1400) - 28 || 1100) / 1230) * 10) / 10, 0.6, 1)
 
 /** One open note: its toolbar, and either the canvas or the mind-map view. */
-export function NoteView({ idea, sector, startEditing }: { idea: Idea; sector: Sector; startEditing?: number | null }) {
+export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; sector: Sector; startEditing?: number | null; found?: number | null }) {
   const store = useStore.getState
   const frame = useRef<HTMLElement>(null)
   const [mode, setMode] = useState<Mode>('edit')
@@ -45,6 +45,11 @@ export function NoteView({ idea, sector, startEditing }: { idea: Idea; sector: S
     setReveal(false)
     frame.current?.querySelector('.ed')?.scrollIntoView?.({ block: 'center', inline: 'center' })
   }, [reveal])
+  // Arriving from a search: bring the block that was found into view.
+  useEffect(() => {
+    if (found == null) return
+    frame.current?.querySelector(`.blk[data-b="${found}"]`)?.scrollIntoView?.({ block: 'center', inline: 'center' })
+  }, [found])
   const removed = useStore((x) => x.removed)
   const undoable = removed?.ideaId === idea.id ? removed : null
   // The offer to put a deleted block back goes away by itself.
@@ -183,7 +188,7 @@ export function NoteView({ idea, sector, startEditing }: { idea: Idea; sector: S
             }}
           />
         ) : (
-          <Canvas idea={idea} sector={sector} mode={mode} zoom={zoom} pen={pen} editing={editing} setEditing={setEditing} onInkChange={pushUndo} frame={frame} />
+          <Canvas idea={idea} sector={sector} mode={mode} zoom={zoom} pen={pen} editing={editing} setEditing={setEditing} onInkChange={pushUndo} frame={frame} found={found ?? null} />
         )}
       </main>
       {pick && (

@@ -1,12 +1,21 @@
 import { useState } from 'react'
+import { type Theme, readTheme, saveTheme } from '../lib/theme'
 import { useSession } from '../sync/session'
 import { Modal } from './Modal'
 import { statusSentence } from './syncText'
 
 const WORD = '탈퇴'
 
-/** Who is signed in, whether everything is saved, signing out, and deleting the account. */
-export function AccountDialog({ onClose }: { onClose: () => void }) {
+const THEMES: [Theme, string][] = [
+  ['system', '시스템 설정'],
+  ['light', '라이트'],
+  ['dark', '다크'],
+]
+
+/** Settings: the screen mode, and the account (who is signed in, whether everything is saved, signing out, deleting the account). */
+export function SettingsDialog({ onClose, onLogin }: { onClose: () => void; onLogin: () => void }) {
+  const available = useSession((s) => s.available)
+  const [theme, setTheme] = useState<Theme>(readTheme)
   const user = useSession((s) => s.user)
   const status = useSession((s) => s.status)
   const pending = useSession((s) => s.pending)
@@ -60,12 +69,48 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="계정" onClose={onClose}>
-      <p style={{ margin: '0 0 4px', overflowWrap: 'anywhere' }}>{user?.email ?? '로그인됨'}</p>
-      <p className="note" style={{ marginTop: 0 }}>{statusSentence(status, pending)}</p>
+    <Modal title="설정" onClose={onClose}>
+      <h3 className="sech" id="themeH">화면 모드</h3>
+      <div className="seg" role="radiogroup" aria-labelledby="themeH">
+        {THEMES.map(([k, n]) => (
+          <label key={k} className={theme === k ? 'on' : ''}>
+            <input
+              type="radio"
+              name="theme"
+              checked={theme === k}
+              onChange={() => {
+                setTheme(k)
+                saveTheme(k)
+              }}
+            />
+            {n}
+          </label>
+        ))}
+      </div>
+      <p className="note">시스템 설정은 이 기기의 밝은 화면·어두운 화면 설정을 따라가요.</p>
+      {available && (
+        <>
+          <h3 className="sech">계정</h3>
+          {user ? (
+            <>
+              <p style={{ margin: '0 0 4px', overflowWrap: 'anywhere' }}>{user.email ?? '로그인됨'}</p>
+              <p className="note" style={{ marginTop: 0 }}>{statusSentence(status, pending)}</p>
+              <div className="row start">
+                <button type="button" disabled={busy} onClick={() => signOut()}>로그아웃</button>
+                <button type="button" onClick={() => setStep('delete')}>회원 탈퇴</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="note" style={{ marginTop: 0 }}>로그인하면 다른 기기에서도 같은 노트를 볼 수 있어요.</p>
+              <div className="row start">
+                <button type="button" onClick={onLogin}>로그인</button>
+              </div>
+            </>
+          )}
+        </>
+      )}
       <div className="row">
-        <button type="button" onClick={() => setStep('delete')}>회원 탈퇴</button>
-        <button type="button" disabled={busy} onClick={() => signOut()}>로그아웃</button>
         <button type="button" className="go" onClick={onClose}>닫기</button>
       </div>
     </Modal>
