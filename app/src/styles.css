@@ -31,7 +31,9 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .go { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
 
 .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.top h1 { font-size: 20px; margin: 0 12px 0 0; letter-spacing: -.01em; }
+.top h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+.top .sub { font-size: 13px; color: var(--mute); margin-right: 8px; }
+@media (max-width: 1100px) { .top .sub { display: none; } }
 .top h1 a { text-decoration: none; }
 .sectors { display: flex; gap: 6px; flex-wrap: wrap; }
 .sectors button { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; }
@@ -56,16 +58,16 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .danger { background: #dc2626; border-color: #dc2626; color: #fff; font-weight: 700; }
 .notice { margin: 10px 0 0; padding: 8px 12px; border: 1px solid #ef4444; border-radius: 10px; background: var(--paper); font-size: 14px; }
 
-.tools { position: relative; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; background: var(--paper); padding: 10px 14px; border-bottom: 1px dashed var(--line); border-radius: 0 14px 0 0; }
+.tools { position: relative; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; background: var(--paper); padding: 10px 14px; border-bottom: 1px dashed var(--line); border-radius: 0 14px 0 0; }
 .tools > span { font-size: 14px; color: var(--mute); margin-right: 4px; }
-.tools button { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; }
+.tools button { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
 .tools svg { width: 18px; height: 18px; flex: none; }
 .tools .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
 .tools button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .tools .tabs { display: inline-flex; margin: 0 6px 0 0; padding: 3px; gap: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
 .tools .tabs button { min-height: 36px; border: 0; background: transparent; border-radius: 9px; color: var(--mute); font-weight: 700; }
 .tools .tabs button[aria-selected=true] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px #0003; }
-.tools .ic { width: 44px; padding: 0; justify-content: center; }
+.tools .ic { width: 40px; padding: 0; justify-content: center; }
 .tools.opts { border-radius: 0; padding-top: 6px; padding-bottom: 6px; }
 /* A strut as tall as a button, so the bar is the same height whether or not the tool has buttons. */
 .tools.opts::before { content: ""; width: 0; height: 44px; margin-right: -6px; }
@@ -79,8 +81,12 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .tools .pw { width: 40px; padding: 0; justify-content: center; }
 .tools .pw i { display: block; border-radius: 50%; background: currentColor; }
 .tools .mtip { width: 100%; margin: 0; font-size: 13px; }
-.tools .zoom { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
-.tools .zv { min-width: 3.2em; text-align: center; margin: 0; color: var(--ink); }
+/* The zoom control floats over the bottom-right corner of the sheet. */
+.dock { position: relative; height: 0; z-index: 6; }
+.zoom { position: absolute; right: 18px; bottom: 18px; display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 3px 12px #0003; }
+.zoom button { min-height: 36px; width: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; font-size: 18px; }
+.zoom button:hover { background: var(--grid); }
+.zoom .zv { min-width: 3.2em; text-align: center; font-size: 14px; }
 .menu { position: relative; }
 .menu .pop { position: absolute; top: 100%; left: 0; margin-top: 4px; z-index: 20; display: grid; gap: 4px; padding: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px #0003; min-width: 150px; }
 .menu .pop button { justify-content: flex-start; white-space: nowrap; }
@@ -213,13 +219,19 @@ mark { background: rgba(255, 214, 0, .5); color: inherit; border-radius: 3px; pa
 .pickl { display: grid; gap: 8px; }
 .pickl button { text-align: left; padding: 8px 14px; min-height: 56px; }
 .pickl small { display: block; color: var(--mute); }
+.tpls button { display: block; height: auto; }
+.tpls button b { margin-right: 8px; }
+.tpls button span { color: var(--mute); font-size: 14px; }
+.tpls small { font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
+.modal:has(.tpls) { width: min(620px, 100%); }
 .offscreen { position: fixed; left: -100000px; top: 0; pointer-events: none; }
 
 /* First screen */
 .land { max-width: 1120px; margin: 0 auto; padding: 0 max(16px, 3vw) 40px; }
 .land header { padding: clamp(28px, 6vw, 64px) 0 20px; }
 .land h1 { font: 700 clamp(44px, 9vw, 84px)/1 Gaegu, cursive; margin: 0; letter-spacing: -.01em; }
-.land h1 svg { display: block; width: min(420px, 80%); height: 14px; margin-top: 6px; }
+.land h1 svg { display: block; width: min(200px, 60%); height: 14px; margin-top: 6px; }
+.land .tag { font: 700 clamp(20px, 3.4vw, 30px)/1.2 Gaegu, cursive; margin: 14px 0 0; }
 .land .lead { font-size: clamp(17px, 2.4vw, 21px); max-width: 34em; margin: 18px 0 22px; text-wrap: pretty; }
 .land .cta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .land .cta .btn { min-height: 52px; padding: 0 26px; font-size: 18px; border-radius: 14px; }

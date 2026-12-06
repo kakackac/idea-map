@@ -19,7 +19,7 @@ test('a note can be opened, arranged, connected, drawn on, extended, mapped, exp
 
   // 1. first screen → app → sector → note
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('아이디어 정리 맵')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('씨앗')
   await page.getByRole('link', { name: '바로 시작하기' }).first().click()
   await page.getByRole('button', { name: '개발 2' }).click()
   await page.getByRole('tab', { name: '중력을 돌리는 퍼즐 게임' }).click()

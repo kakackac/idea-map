@@ -9,7 +9,7 @@ import { Canvas, type Editing } from './Canvas'
 import { ExportMenu } from './ExportMenu'
 import { MindMap } from './MindMap'
 import { PresetDialog } from './PresetDialog'
-import { type Eraser, type Mode, Toolbar, isDraw } from './Toolbar'
+import { type Eraser, type Mode, Toolbar, Zoom, isDraw } from './Toolbar'
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const firstZoom = () => clamp(Math.round(((Math.min(window.innerWidth, 1400) - 28 || 1100) / 1230) * 10) / 10, 0.6, 1)
@@ -170,7 +170,6 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
       <Toolbar
         mode={mode}
         mapOn={mapOn}
-        zoom={z}
         pen={pen}
         eraser={eraser}
         picked={held.length}
@@ -210,7 +209,6 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
           }
           setMapOn(on)
         }}
-        onZoom={step}
         exportMenu={<ExportMenu idea={idea} sector={sector} />}
       />
       <main className="sheet" ref={frame} data-mode={mode} data-draw={isDraw(mode) || undefined}>
@@ -229,6 +227,9 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
           <Canvas idea={idea} sector={sector} mode={mode} zoom={zoom} pen={pen} editing={editing} setEditing={setEditing} frame={frame} found={found ?? null} eraser={eraser} picked={held} onPick={setPicked} />
         )}
       </main>
+      <div className="dock">
+        <Zoom zoom={z} onZoom={step} />
+      </div>
       {pick && (
         <PresetDialog
           kind={pick}

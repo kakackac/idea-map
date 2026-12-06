@@ -20,7 +20,7 @@ test('on a phone the note gets most of the screen and the map opens on its centr
   expect(centre.x).toBeGreaterThanOrEqual(0)
   expect(centre.x + centre.width).toBeLessThanOrEqual(390)
   // Readable: not shrunk below 60%.
-  await expect(page.locator('.tools .zv')).toHaveText(/^(6|7|8|9|10)0%$/)
+  await expect(page.locator('.zoom .zv')).toHaveText(/^(6|7|8|9|10)0%$/)
 
   // The export choices are fully on screen.
   await page.getByRole('button', { name: '맵 보기 끄기' }).tap()

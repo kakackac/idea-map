@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { NoteMini } from '../components/NoteStatic'
+import { NAME, TAGLINE } from '../model/brand'
 import { sampleData } from '../model/sample'
 
 const STEPS: [title: string, text: string, color: string][] = [
@@ -19,11 +20,12 @@ export function Landing() {
     <div className="land">
       <header>
         <h1>
-          아이디어 정리 맵
+          {NAME}
           <svg viewBox="0 0 360 14" preserveAspectRatio="none" aria-hidden="true">
             <path d="M2 8c20-8 40 8 60 0s40-8 60 0 40 8 60 0 40-8 60 0 40 8 60 0 30-6 56-2" fill="none" stroke="#3d7bff" strokeWidth="3" strokeLinecap="round" />
           </svg>
         </h1>
+        <p className="tag">{TAGLINE}</p>
         <p className="lead">떠오른 아이디어를 섹터별로 모으고, 질문에 답하며 구체화하고, 노트 한 장으로 한눈에 봐요.</p>
         <div className="cta">
           <Link className="btn go" to="/app">바로 시작하기</Link>

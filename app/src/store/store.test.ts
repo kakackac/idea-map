@@ -190,3 +190,10 @@ test('a checklist line can be ticked and unticked', () => {
   st().toggleCheck(1, 101, 9)
   expect(game().blocks.find((b) => b.id === 101)!.checks).toEqual([true, false, false])
 })
+
+test('a new note can start from a chosen template; an unknown one falls back to the sector’s own', () => {
+  const id = st().addIdea('dev', '새 게임', 'dev-game')
+  expect(st().ideas.find((i) => i.id === id)!.blocks.map((b) => b.title)).toContain('핵심 루프')
+  const other = st().addIdea('dev', '다른 것', 'nope')
+  expect(st().ideas.find((i) => i.id === other)!.blocks[0].title).toBe('핵심')
+})

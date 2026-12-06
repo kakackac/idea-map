@@ -46,7 +46,7 @@ test('typing, double-clicking and pasting put things straight onto the paper', a
   await expect(blocks(page).nth(n + 3).getByRole('link')).toContainText('레벨 디자인 강연')
 
   // 4. Ctrl + wheel zooms, keeping the spot under the pointer
-  const zv = page.locator('.tools .zv')
+  const zv = page.locator('.zoom .zv')
   const before = await zv.innerText()
   await page.mouse.move(sheet.x + 300, sheet.y + 300)
   await page.keyboard.down('Control')
@@ -60,7 +60,7 @@ test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   test('two fingers spread apart zoom in', async ({ page, context }) => {
     await open(page)
-    const zv = page.locator('.tools .zv')
+    const zv = page.locator('.zoom .zv')
     const before = parseInt(await zv.innerText())
     const cdp = await context.newCDPSession(page)
     const s = (await page.locator('main.sheet').boundingBox())!

@@ -6,7 +6,7 @@ const DATE = '2026-12-03'
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="legal">
-      <Link to="/">← 아이디어 정리 맵</Link>
+      <Link to="/">← 씨앗</Link>
       <h1>{title}</h1>
       <p className="draft">베타용 초안입니다. 정식 공개 전에 전문가 검토를 거쳐 바뀔 수 있습니다. ({DATE})</p>
       {children}
@@ -63,7 +63,7 @@ export function Terms() {
   return (
     <Page title="이용약관">
       <h2>1. 서비스</h2>
-      <p>아이디어 정리 맵은 아이디어를 섹터별로 모으고, 질문에 답하며 구체화하고, 노트 한 장으로 정리해 보는 도구입니다.</p>
+      <p>씨앗은 아이디어를 섹터별로 모으고, 질문에 답하며 구체화하고, 노트 한 장으로 정리해 보는 도구입니다.</p>
 
       <h2>2. 베타 서비스</h2>
       <ul>

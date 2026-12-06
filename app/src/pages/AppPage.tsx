@@ -8,7 +8,9 @@ import { NoteView } from '../components/NoteView'
 import { Overview } from '../components/Overview'
 import { SectorDialog } from '../components/SectorDialog'
 import { SearchDialog } from '../components/SearchDialog'
+import { TemplateDialog } from '../components/TemplateDialog'
 import { SectorNav } from '../components/SectorNav'
+import { NAME, TAGLINE } from '../model/brand'
 import { useStore } from '../store/store'
 import { useSession } from '../sync/session'
 
@@ -30,6 +32,7 @@ export function AppPage() {
 
   const [secDlg, setSecDlg] = useState<'new' | 'edit' | null>(null)
   const [newIdea, setNewIdea] = useState(false)
+  const [templates, setTemplates] = useState(false)
   const [armed, setArmed] = useState(false)
   const [startEdit, setStartEdit] = useState<{ idea: number; block: number } | null>(null)
   const [searching, setSearching] = useState(false)
@@ -60,12 +63,20 @@ export function AppPage() {
   }, [armed])
   useEffect(() => setArmed(false), [idea?.id])
 
+  /** Makes a note in this sector and opens it with its first memo ready to type in. */
+  const create = (title: string, template?: string) => {
+    const id = store().addIdea(sector.k, title, template)
+    const first = store().ideas.find((i) => i.id === id)?.blocks[0]
+    if (first?.type === 'text' && !first.lines.length) setStartEdit({ idea: id, block: first.id })
+    go(sector.k, id)
+  }
   const go = (k: string, id?: number) => nav(`/app/${k}${id == null ? '' : '/' + id}`)
 
   return (
     <div className="wrap">
       <div className="top">
-        <h1><Link to="/">아이디어 정리 맵</Link></h1>
+        <h1><Link to="/">{NAME}</Link></h1>
+        <span className="sub">{TAGLINE}</span>
         <SectorNav sectors={sectors} ideas={ideas} current={sector.k} onPick={(k) => go(k)} onNew={() => setSecDlg('new')} />
         <button type="button" className="find" onClick={() => setSearching(true)} title="검색 (Ctrl+K)">
           <Icon d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20" />
@@ -75,7 +86,7 @@ export function AppPage() {
       </div>
       {saveFailed && <p className="notice" role="alert">저장 공간이 부족해 이 기기에 저장하지 못했어요. 사진을 줄이거나 내보내기로 보관해 주세요.</p>}
       {setAside && <p className="notice" role="status">저장돼 있던 노트를 읽지 못해 예시 노트로 시작했어요. 이전 데이터는 이 기기에 따로 보관해 두었어요.</p>}
-      <IdeaTabs ideas={list} current={idea?.id ?? null} onAll={() => go(sector.k)} onPick={(id) => go(sector.k, id)} onNew={() => setNewIdea(true)} />
+      <IdeaTabs ideas={list} current={idea?.id ?? null} onAll={() => go(sector.k)} onPick={(id) => go(sector.k, id)} onNew={() => setNewIdea(true)} onTemplates={() => setTemplates(true)} />
 
       {idea ? (
         <NoteView key={idea.id} idea={idea} sector={sector} startEditing={startEdit?.idea === idea.id ? startEdit.block : null} found={found?.idea === idea.id ? found.block : null} />
@@ -149,11 +160,18 @@ export function AppPage() {
           sectorName={sector.name}
           onClose={() => setNewIdea(false)}
           onCreate={(title) => {
-            const id = store().addIdea(sector.k, title)
-            const first = store().ideas.find((i) => i.id === id)?.blocks[0]
-            if (first) setStartEdit({ idea: id, block: first.id })
             setNewIdea(false)
-            go(sector.k, id)
+            create(title)
+          }}
+        />
+      )}
+      {templates && (
+        <TemplateDialog
+          sector={sector}
+          onClose={() => setTemplates(false)}
+          onCreate={(title, tpl) => {
+            setTemplates(false)
+            create(title, tpl)
           }}
         />
       )}

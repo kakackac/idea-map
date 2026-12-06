@@ -205,3 +205,35 @@ test('strokes picked with the lasso can be recoloured, copied and deleted', asyn
   await user.click(screen.getByRole('tab', { name: '블록' }))
   expect(screen.getByRole('button', { name: '선택' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('the app is called 씨앗, with what it is for beside the name', () => {
+  open('/app/dev')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^씨앗$/)
+  expect(screen.getByRole('link', { name: '씨앗' })).toHaveAttribute('href', '/')
+  expect(screen.getByText('아이디어를 심고 마인드맵으로 키우는 노트')).toBeInTheDocument()
+})
+
+test('the template menu offers this sector’s templates first and starts a note from the one picked', async () => {
+  const user = userEvent.setup()
+  open('/app/dev')
+  await user.click(screen.getByRole('tab', { name: '템플릿' }))
+  const dlg = screen.getByRole('dialog', { name: '템플릿 고르기' })
+  expect(within(dlg).getAllByRole('heading', { level: 3 })[0]).toHaveTextContent('개발 (게임·앱)')
+  expect(within(dlg).getByRole('button', { name: /여행 계획/ })).toBeInTheDocument()
+  await user.click(within(dlg).getByRole('button', { name: /게임 기획서/ }))
+  await user.type(screen.getByLabelText('아이디어 제목'), '리듬 게임')
+  await user.click(screen.getByRole('button', { name: '만들기' }))
+  expect(screen.getByRole('tab', { name: '리듬 게임' })).toHaveAttribute('aria-selected', 'true')
+  const made = useStore.getState().ideas.find((i) => i.t === '리듬 게임')!
+  expect(made.s).toBe('dev')
+  expect(made.blocks.map((b) => b.title)).toContain('핵심 루프')
+})
+
+test('from the title step one can go back and pick another template', async () => {
+  const user = userEvent.setup()
+  open('/app/art')
+  await user.click(screen.getByRole('tab', { name: '템플릿' }))
+  await user.click(screen.getByRole('button', { name: /연습 기록/ }))
+  await user.click(screen.getByRole('button', { name: '다른 템플릿' }))
+  expect(screen.getByRole('button', { name: /전시·공모전 준비/ })).toBeInTheDocument()
+})
