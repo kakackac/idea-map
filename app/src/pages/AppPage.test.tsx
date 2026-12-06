@@ -15,7 +15,7 @@ const open = (path: string) =>
       <AppRoutes />
     </MemoryRouter>,
   )
-const sectorButtons = () => within(screen.getByRole('navigation', { name: '섹터' })).getAllByRole('button').map((b) => b.textContent)
+const sectorButtons = () => within(screen.getByRole('navigation', { name: '섹터' })).getAllByRole('button').filter((b) => !b.classList.contains('edit')).map((b) => b.textContent)
 
 test('sector buttons show names and note counts in order', () => {
   open('/app/dev')
@@ -37,11 +37,35 @@ test('a new sector can be added with a template and becomes current', async () =
   expect(cards[0]).toHaveTextContent('+ 새 아이디어')
 })
 
-test('a sector that has notes cannot be deleted', async () => {
+test('deleting a sector that has notes warns how many go with it, and then removes them', async () => {
   const user = userEvent.setup()
   open('/app/dev')
   await user.click(screen.getByRole('button', { name: '이 섹터 편집' }))
-  expect(screen.getByRole('button', { name: '섹터 삭제' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: '섹터 삭제' }))
+  expect(screen.getByText('"개발" 섹터와 그 안의 노트 2개가 함께 지워지고 되돌릴 수 없어요.')).toBeInTheDocument()
+  expect(useStore.getState().sectors.some((s) => s.k === 'dev')).toBe(true)
+  await user.click(screen.getByRole('button', { name: '노트 2개와 함께 삭제' }))
+  expect(useStore.getState().sectors.some((s) => s.k === 'dev')).toBe(false)
+  expect(useStore.getState().ideas.some((i) => i.s === 'dev')).toBe(false)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('button', { name: '자유 1' })).toHaveAttribute('aria-current', 'page')
+})
+
+test('the sector in view has an edit button beside it, also while a note is open', async () => {
+  const user = userEvent.setup()
+  open('/app/dev/1')
+  await user.click(screen.getByRole('button', { name: '개발 섹터 편집' }))
+  expect(screen.getByRole('dialog', { name: '섹터 편집' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '섹터 삭제' }))
+  await user.click(screen.getByRole('button', { name: '취소' }))
+  expect(useStore.getState().sectors.some((s) => s.k === 'dev')).toBe(true)
+})
+
+test('the question templates of a sector are listed by name only', async () => {
+  const user = userEvent.setup()
+  open('/app/dev')
+  await user.click(screen.getByRole('button', { name: '+ 섹터' }))
+  expect(within(screen.getByLabelText('질문 템플릿')).getAllByRole('option').map((o) => o.textContent)).toEqual(['자유 (빈 노트)', '컨텐츠', '개발 (게임·앱)', '창업', '예술', '공부·리서치', '일반 기획'])
 })
 
 test('the overview lists the notes of the sector', () => {
@@ -160,7 +184,7 @@ const ink = () => useStore.getState().ideas.find((i) => i.id === 2)!.strokes
 test('the drawing tab draws; undo takes a stroke away and redo brings it back', async () => {
   const user = userEvent.setup()
   const { container } = open('/app/dev/2')
-  await user.click(screen.getByRole('tab', { name: '그리기' }))
+  await user.click(screen.getByRole('button', { name: '그리기' }))
   expect(screen.getByRole('button', { name: '펜' })).toHaveAttribute('aria-pressed', 'true')
   const world = container.querySelector('.world')!
   strokeOn(world, [[900, 600], [950, 600]])
@@ -177,7 +201,7 @@ test('the drawing tab draws; undo takes a stroke away and redo brings it back', 
 test('each pen remembers its own colour and width', async () => {
   const user = userEvent.setup()
   const { container } = open('/app/dev/2')
-  await user.click(screen.getByRole('tab', { name: '그리기' }))
+  await user.click(screen.getByRole('button', { name: '그리기' }))
   await user.click(screen.getByRole('button', { name: '펜 색 빨강' }))
   await user.click(screen.getByRole('button', { name: '형광펜' }))
   expect(screen.getByRole('button', { name: '펜 색 노랑' })).toHaveAttribute('aria-pressed', 'true')
@@ -191,7 +215,7 @@ test('strokes picked with the lasso can be recoloured, copied and deleted', asyn
   const user = userEvent.setup()
   useStore.getState().setStrokes(2, [{ p: [[900, 600], [940, 640]], c: 'ink', s: 2 }])
   const { container } = open('/app/dev/2')
-  await user.click(screen.getByRole('tab', { name: '그리기' }))
+  await user.click(screen.getByRole('button', { name: '그리기' }))
   await user.click(screen.getByRole('button', { name: '올가미' }))
   // The note opens at 80% in the test window, so this press lands on the paper at (920, 621): on the stroke.
   strokeOn(container.querySelector('.world')!, [[736, 497]])
@@ -202,7 +226,7 @@ test('strokes picked with the lasso can be recoloured, copied and deleted', asyn
   await user.click(screen.getByRole('button', { name: '선택 삭제' }))
   expect(ink()).toHaveLength(1)
   expect(screen.queryByRole('button', { name: '선택 삭제' })).toBeNull()
-  await user.click(screen.getByRole('tab', { name: '블록' }))
+  await user.click(screen.getByRole('button', { name: '선택' }))
   expect(screen.getByRole('button', { name: '선택' })).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -213,13 +237,16 @@ test('the app is called 씨앗, with what it is for beside the name', () => {
   expect(screen.getByText('아이디어를 심고 마인드맵으로 키우는 노트')).toBeInTheDocument()
 })
 
-test('the template menu offers this sector’s templates first and starts a note from the one picked', async () => {
+test('+ 템플릿 shows only this sector’s templates, each as a card with a picture, and starts a note from the one picked', async () => {
   const user = userEvent.setup()
   open('/app/dev')
-  await user.click(screen.getByRole('tab', { name: '템플릿' }))
-  const dlg = screen.getByRole('dialog', { name: '템플릿 고르기' })
-  expect(within(dlg).getAllByRole('heading', { level: 3 })[0]).toHaveTextContent('개발 (게임·앱)')
-  expect(within(dlg).getByRole('button', { name: /여행 계획/ })).toBeInTheDocument()
+  await user.click(screen.getByRole('tab', { name: '+ 템플릿' }))
+  const dlg = screen.getByRole('dialog', { name: '개발 템플릿' })
+  const cards = within(dlg).getAllByRole('button').filter((b) => b.classList.contains('tcard'))
+  expect(cards).toHaveLength(5)
+  for (const c of cards) expect(c.querySelector('.mini .blk')).not.toBeNull()
+  expect(within(dlg).queryByRole('button', { name: /여행 계획/ })).toBeNull()
+  expect(within(dlg).getByRole('button', { name: /게임 기획서/ })).toHaveTextContent('핵심 루프, 조작, 스테이지, 일정')
   await user.click(within(dlg).getByRole('button', { name: /게임 기획서/ }))
   await user.type(screen.getByLabelText('아이디어 제목'), '리듬 게임')
   await user.click(screen.getByRole('button', { name: '만들기' }))
@@ -232,8 +259,26 @@ test('the template menu offers this sector’s templates first and starts a note
 test('from the title step one can go back and pick another template', async () => {
   const user = userEvent.setup()
   open('/app/art')
-  await user.click(screen.getByRole('tab', { name: '템플릿' }))
+  await user.click(screen.getByRole('tab', { name: '+ 템플릿' }))
   await user.click(screen.getByRole('button', { name: /연습 기록/ }))
   await user.click(screen.getByRole('button', { name: '다른 템플릿' }))
   expect(screen.getByRole('button', { name: /전시·공모전 준비/ })).toBeInTheDocument()
+})
+
+test('each note tab has a settings button; the paper’s pattern and colour are chosen there, per note', async () => {
+  const user = userEvent.setup()
+  const { container } = open('/app/dev/1')
+  const world = () => container.querySelector('.sheet .world')!
+  expect(world()).not.toHaveAttribute('data-bg')
+  await user.click(screen.getByRole('button', { name: '중력을 돌리는 퍼즐 게임 노트 설정' }))
+  const dlg = screen.getByRole('dialog', { name: '노트 설정' })
+  expect(within(dlg).getByRole('radio', { name: '모눈' })).toBeChecked()
+  await user.click(within(dlg).getByRole('radio', { name: '줄' }))
+  await user.click(within(dlg).getByRole('radio', { name: '크림' }))
+  expect(world()).toHaveAttribute('data-bg', 'lines')
+  expect(world()).toHaveAttribute('data-paper', 'cream')
+  expect(useStore.getState().ideas.find((i) => i.id === 2)!.bg).toBeUndefined()
+  await user.click(within(dlg).getByRole('button', { name: '닫기' }))
+  await user.click(screen.getByRole('button', { name: '아이디어 정리 노트 앱 노트 설정' }))
+  expect(within(screen.getByRole('dialog', { name: '노트 설정' })).getByRole('radio', { name: '모눈' })).toBeChecked()
 })

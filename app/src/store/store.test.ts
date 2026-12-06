@@ -8,9 +8,13 @@ beforeEach(() => {
 })
 const game = () => st().ideas.find((i) => i.id === 1)!
 
-test('a sector with ideas cannot be removed', () => {
+test('a sector with notes is removed only when asked to take its notes along', () => {
   expect(st().removeSector('dev')).toBe(false)
   expect(st().sectors).toHaveLength(5)
+  expect(st().removeSector('dev', true)).toBe(true)
+  expect(st().sectors.map((s) => s.k)).not.toContain('dev')
+  expect(st().ideas.some((i) => i.s === 'dev')).toBe(false)
+  expect(st().ideas.length).toBeGreaterThan(0)
 })
 
 test('an empty sector can be removed, but never the last one', () => {
@@ -20,6 +24,7 @@ test('an empty sector can be removed, but never the last one', () => {
   expect(st().sectors).toHaveLength(5)
   useStore.setState({ sectors: [st().sectors[0]], ideas: [] })
   expect(st().removeSector('free')).toBe(false)
+  expect(st().removeSector('free', true)).toBe(false)
 })
 
 test('sectors can be renamed and moved', () => {
@@ -196,4 +201,12 @@ test('a new note can start from a chosen template; an unknown one falls back to 
   expect(st().ideas.find((i) => i.id === id)!.blocks.map((b) => b.title)).toContain('핵심 루프')
   const other = st().addIdea('dev', '다른 것', 'nope')
   expect(st().ideas.find((i) => i.id === other)!.blocks[0].title).toBe('핵심')
+})
+
+test('a note keeps its own paper pattern and colour, and going back to the usual ones stores nothing', () => {
+  st().setIdeaLook(1, { bg: 'dots', paper: 'mint' })
+  expect(game()).toMatchObject({ bg: 'dots', paper: 'mint' })
+  st().setIdeaLook(1, { bg: 'grid', paper: 'white' })
+  expect('bg' in game()).toBe(false)
+  expect('paper' in game()).toBe(false)
 })

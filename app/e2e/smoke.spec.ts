@@ -54,7 +54,7 @@ test('a note can be opened, arranged, connected, drawn on, extended, mapped, exp
   await expect(links).toHaveCount(n + 1)
 
   // 5. pen, partial erase, clear, undo
-  await page.getByRole('tab', { name: '그리기' }).click()
+  await page.getByRole('button', { name: '그리기' }).click()
   await page.getByRole('button', { name: '펜 굵기 8' }).click()
   const sheet = page.locator('main.sheet')
   await sheet.evaluate((el) => el.scrollTo(el.scrollWidth, el.scrollHeight))
@@ -86,7 +86,7 @@ test('a note can be opened, arranged, connected, drawn on, extended, mapped, exp
   await expect(strokes).toHaveCount(2)
 
   // 6. a budget table adds itself up
-  await page.getByRole('tab', { name: '블록' }).click()
+  await page.getByRole('button', { name: '선택' }).click()
   await sheet.evaluate((el) => el.scrollTo(0, 0))
   await page.getByRole('button', { name: '표', exact: true }).click()
   await page.getByRole('button', { name: /예산표/ }).click()

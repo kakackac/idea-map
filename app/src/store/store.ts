@@ -3,7 +3,7 @@ import { newId } from '../lib/id'
 import { masonry } from '../lib/layout'
 import { blocksFromNoteTemplate } from '../model/noteTemplates'
 import { COLORS, SECTOR_COLORS, TYPES, blocksFromTemplate, makeBlock } from '../model/templates'
-import type { Block, BlockType, Idea, Sector, Stroke, TemplateKey } from '../model/types'
+import type { Block, BlockType, Idea, PaperPattern, PaperTint, Sector, Stroke, TemplateKey } from '../model/types'
 import { KEY, load, parseStored, save } from './persist'
 
 interface State {
@@ -16,7 +16,10 @@ interface State {
   addSector(name: string, tpl: TemplateKey): string
   updateSector(k: string, patch: Partial<Pick<Sector, 'name' | 'tpl'>>): void
   moveSector(k: string, dir: -1 | 1): void
-  removeSector(k: string): boolean
+  /** Removes a sector. One that still has notes goes only with `withNotes`, and takes them along. The last sector stays. */
+  removeSector(k: string, withNotes?: boolean): boolean
+  /** Sets the pattern and colour of one note's paper. */
+  setIdeaLook(id: number, look: { bg?: PaperPattern; paper?: PaperTint }): void
   /** Starts a note from the named template, or from the sector's own when none (or an unknown one) is given. */
   addIdea(sectorKey: string, title: string, template?: string): number
   renameIdea(id: number, title: string): void
@@ -106,11 +109,23 @@ export const useStore = create<State>()((set, get) => {
       sectors.splice(to, 0, s)
       commit({ sectors })
     },
-    removeSector(k) {
-      const { sectors, ideas } = get()
-      if (sectors.length < 2 || ideas.some((i) => i.s === k) || !sectors.some((s) => s.k === k)) return false
-      commit({ sectors: sectors.filter((s) => s.k !== k) })
+    removeSector(k, withNotes) {
+      const { sectors, ideas, hist } = get()
+      const inside = ideas.filter((i) => i.s === k)
+      if (sectors.length < 2 || (inside.length && !withNotes) || !sectors.some((s) => s.k === k)) return false
+      // Steps kept for a note that is going away would bring nothing back.
+      if (hist && inside.some((i) => i.id === hist.id)) set({ hist: null })
+      commit({ sectors: sectors.filter((s) => s.k !== k), ideas: inside.length ? ideas.filter((i) => i.s !== k) : ideas })
       return true
+    },
+    setIdeaLook(id, look) {
+      editIdea(id, (i) => {
+        const { bg: _bg, paper: _paper, ...rest } = i
+        const bg = look.bg ?? i.bg
+        const paper = look.paper ?? i.paper
+        const next: Idea = { ...rest, ...(bg && bg !== 'grid' ? { bg } : {}), ...(paper && paper !== 'white' ? { paper } : {}) }
+        return next.bg === i.bg && next.paper === i.paper ? i : next
+      })
     },
 
     addIdea(sectorKey, title, template) {

@@ -4,6 +4,7 @@ import { AccountButton } from '../components/AccountButton'
 import { Icon } from '../components/Icon'
 import { IdeaTabs } from '../components/IdeaTabs'
 import { NewIdeaDialog } from '../components/NewIdeaDialog'
+import { NoteSettingsDialog } from '../components/NoteSettingsDialog'
 import { NoteView } from '../components/NoteView'
 import { Overview } from '../components/Overview'
 import { SectorDialog } from '../components/SectorDialog'
@@ -33,6 +34,7 @@ export function AppPage() {
   const [secDlg, setSecDlg] = useState<'new' | 'edit' | null>(null)
   const [newIdea, setNewIdea] = useState(false)
   const [templates, setTemplates] = useState(false)
+  const [noteSet, setNoteSet] = useState<number | null>(null)
   const [armed, setArmed] = useState(false)
   const [startEdit, setStartEdit] = useState<{ idea: number; block: number } | null>(null)
   const [searching, setSearching] = useState(false)
@@ -77,7 +79,7 @@ export function AppPage() {
       <div className="top">
         <h1><Link to="/">{NAME}</Link></h1>
         <span className="sub">{TAGLINE}</span>
-        <SectorNav sectors={sectors} ideas={ideas} current={sector.k} onPick={(k) => go(k)} onNew={() => setSecDlg('new')} />
+        <SectorNav sectors={sectors} ideas={ideas} current={sector.k} onPick={(k) => go(k)} onNew={() => setSecDlg('new')} onEdit={() => setSecDlg('edit')} />
         <button type="button" className="find" onClick={() => setSearching(true)} title="검색 (Ctrl+K)">
           <Icon d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20" />
           <span>검색</span>
@@ -86,7 +88,7 @@ export function AppPage() {
       </div>
       {saveFailed && <p className="notice" role="alert">저장 공간이 부족해 이 기기에 저장하지 못했어요. 사진을 줄이거나 내보내기로 보관해 주세요.</p>}
       {setAside && <p className="notice" role="status">저장돼 있던 노트를 읽지 못해 예시 노트로 시작했어요. 이전 데이터는 이 기기에 따로 보관해 두었어요.</p>}
-      <IdeaTabs ideas={list} current={idea?.id ?? null} onAll={() => go(sector.k)} onPick={(id) => go(sector.k, id)} onNew={() => setNewIdea(true)} onTemplates={() => setTemplates(true)} />
+      <IdeaTabs ideas={list} current={idea?.id ?? null} onAll={() => go(sector.k)} onPick={(id) => go(sector.k, id)} onNew={() => setNewIdea(true)} onTemplates={() => setTemplates(true)} onSettings={setNoteSet} />
 
       {idea ? (
         <NoteView key={idea.id} idea={idea} sector={sector} startEditing={startEdit?.idea === idea.id ? startEdit.block : null} found={found?.idea === idea.id ? found.block : null} />
@@ -138,7 +140,7 @@ export function AppPage() {
           }}
           onMove={(d) => store().moveSector(sector.k, d)}
           onDelete={() => {
-            if (store().removeSector(sector.k)) {
+            if (store().removeSector(sector.k, true)) {
               setSecDlg(null)
               go(store().sectors[0].k)
             }
@@ -165,6 +167,7 @@ export function AppPage() {
           }}
         />
       )}
+      {noteSet !== null && <NoteSettingsDialog ideaId={noteSet} onClose={() => setNoteSet(null)} />}
       {templates && (
         <TemplateDialog
           sector={sector}

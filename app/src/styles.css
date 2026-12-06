@@ -42,6 +42,15 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .sectors .new, .ideas .new { background: transparent; border-style: dashed; color: var(--mute); }
 .ideas { display: flex; gap: 4px; margin-top: 12px; overflow-x: auto; align-items: flex-end; padding-top: 4px; }
 .ideas button { flex: none; border-radius: 12px 12px 0 0; border-bottom: 0; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--grid); color: var(--mute); }
+.ideas .itab { display: inline-flex; flex: none; align-items: flex-end; }
+.ideas .itab > [role=tab] { border-radius: 12px 0 0 0; border-right: 0; padding-right: 6px; }
+.ideas .itab .set { width: 30px; min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: 0 12px 0 0; border-left: 0; }
+.ideas .itab .set svg { width: 16px; height: 16px; }
+.ideas .itab.on .set { background: var(--paper); color: var(--ink); min-height: 48px; }
+.ideas .itab .set:hover { color: var(--accent); }
+.sectors .sec { display: inline-flex; align-items: center; gap: 4px; }
+.sectors .edit { width: 36px; min-height: 36px; padding: 0; justify-content: center; border-radius: 50%; color: var(--mute); }
+.sectors .edit svg { width: 16px; height: 16px; }
 .ideas button[aria-selected=true] { background: var(--paper); color: var(--ink); font-weight: 700; min-height: 48px; }
 .top .find { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
 .top .find svg, .top .gear svg { width: 18px; height: 18px; flex: none; }
@@ -64,10 +73,8 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .tools svg { width: 18px; height: 18px; flex: none; }
 .tools .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
 .tools button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.tools .tabs { display: inline-flex; margin: 0 6px 0 0; padding: 3px; gap: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
-.tools .tabs button { min-height: 36px; border: 0; background: transparent; border-radius: 9px; color: var(--mute); font-weight: 700; }
-.tools .tabs button[aria-selected=true] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px #0003; }
 .tools .ic { width: 40px; padding: 0; justify-content: center; }
+.tools.draw { border-radius: 0; padding-top: 6px; padding-bottom: 6px; background: var(--bg); background: color-mix(in srgb, var(--paper) 60%, var(--bg)); }
 .tools.opts { border-radius: 0; padding-top: 6px; padding-bottom: 6px; }
 /* A strut as tall as a button, so the bar is the same height whether or not the tool has buttons. */
 .tools.opts::before { content: ""; width: 0; height: 44px; margin-right: -6px; }
@@ -94,6 +101,15 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .sheet { touch-action: pan-x pan-y; position: relative; background: var(--paper); border-radius: 0 0 14px 14px; overflow: auto; height: clamp(440px, 74vh, 1000px); }
 .sheet.all { height: auto; overflow: visible; border-radius: 0 14px 14px 14px; padding: 16px; }
 .world { position: relative; transform-origin: 0 0; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 18px 18px; font-family: Gaegu, "IBM Plex Sans KR", cursive; }
+/* A note's own paper: pattern and colour. The tints follow light and dark mode. */
+.world[data-bg=lines] { background-image: linear-gradient(transparent 26px, var(--grid) 26px); background-size: 100% 27px; }
+.world[data-bg=dots] { background-image: radial-gradient(circle, var(--dot, var(--line)) 1.4px, transparent 1.6px); background-size: 18px 18px; }
+.world[data-bg=plain] { background-image: none; }
+.world[data-paper=cream] { --paper: light-dark(#fff8e1, #2a2618); --grid: light-dark(#f0e6c4, #3a3524); --dot: light-dark(#dccf9f, #4d4630); }
+.world[data-paper=mint] { --paper: light-dark(#ecf8ef, #17261e); --grid: light-dark(#d5ead9, #22362b); --dot: light-dark(#b3d6ba, #2f4a3b); }
+.world[data-paper=sky] { --paper: light-dark(#eaf3ff, #17212e); --grid: light-dark(#d3e2f5, #223043); --dot: light-dark(#b0c8e6, #2f425c); }
+.world[data-paper=pink] { --paper: light-dark(#fff0f4, #2b1b22); --grid: light-dark(#f3d9e0, #3d2730); --dot: light-dark(#e4b9c4, #543541); }
+.world[data-paper=gray] { --paper: light-dark(#f1f2f4, #24262a); --grid: light-dark(#dfe2e6, #32353a); --dot: light-dark(#c3c8cf, #454a51); }
 .world > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .world .ink { z-index: 3; }
 .sheet[data-draw] .world { touch-action: none; cursor: crosshair; }
@@ -216,14 +232,22 @@ mark { background: rgba(255, 214, 0, .5); color: inherit; border-radius: 3px; pa
 .sheet .blk.found { outline: 3px solid var(--accent); outline-offset: 2px; animation: found 1s ease-in-out 3; }
 @keyframes found { 50% { outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .sheet .blk.found { animation: none; } }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.modal .swatches label { position: relative; margin: 0; display: grid; justify-items: center; gap: 4px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.swatches i { pointer-events: none; display: block; width: 62px; height: 46px; border-radius: 8px; border: 2px solid var(--line); }
+.swatches label.on i { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.modal .swatches input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; margin: 0; cursor: pointer; }
+.swatches label:has(input:focus-visible) i { outline: 2px solid #4a7cff; outline-offset: 3px; }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.tcard { display: block; height: auto; padding: 0 0 10px; text-align: left; overflow: hidden; border-radius: 12px; }
+.tcard:hover { border-color: var(--accent); }
+.tcard .mini { height: 190px; }
+.tcard b { display: block; margin: 8px 12px 0; }
+.tcard span { display: block; margin: 0 12px; color: var(--mute); font-size: 13px; line-height: 1.35; }
+.modal:has(.tgrid) { width: min(720px, 100%); }
 .pickl { display: grid; gap: 8px; }
 .pickl button { text-align: left; padding: 8px 14px; min-height: 56px; }
 .pickl small { display: block; color: var(--mute); }
-.tpls button { display: block; height: auto; }
-.tpls button b { margin-right: 8px; }
-.tpls button span { color: var(--mute); font-size: 14px; }
-.tpls small { font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
-.modal:has(.tpls) { width: min(620px, 100%); }
 .offscreen { position: fixed; left: -100000px; top: 0; pointer-events: none; }
 
 /* First screen */
@@ -265,7 +289,11 @@ mark { background: rgba(255, 214, 0, .5); color: inherit; border-radius: 3px; pa
   .top .gear { order: 2; width: 38px; min-height: 38px; }
   .sectors { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .sectors::-webkit-scrollbar, .tools::-webkit-scrollbar, .ideas::-webkit-scrollbar { display: none; }
-  .sectors button { flex: none; min-height: 40px; }
+  .sectors button, .sectors .sec { flex: none; }
+  .sectors button { min-height: 40px; }
+  .sectors .edit { min-height: 34px; width: 34px; }
+  .ideas .itab .set { min-height: 40px; }
+  .ideas .itab.on .set { min-height: 44px; }
   .ideas { margin-top: 8px; scrollbar-width: none; }
   .ideas button { min-height: 40px; }
   .ideas button[aria-selected=true] { min-height: 44px; }
@@ -273,8 +301,8 @@ mark { background: rgba(255, 214, 0, .5); color: inherit; border-radius: 3px; pa
   .tools > * { flex: none; }
   .tools > .lbl, .tools .mtip { display: none; }
   .tools.opts { padding: 4px 10px; }
-  .sheet[data-draw] { height: calc(100dvh - 276px); }
-  .tools .tabs button { min-height: 34px; padding: 0 10px; }
+  .tools.draw { padding: 4px 10px; }
+  .sheet[data-draw] { height: calc(100dvh - 330px); }
   .tools button { white-space: nowrap; }
   .menu { position: static; }
   .menu .pop { position: fixed; left: 10px; right: 10px; bottom: 10px; top: auto; }

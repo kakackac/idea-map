@@ -38,6 +38,8 @@ export function NoteStatic({ idea, sector, ref }: { idea: Idea; sector: Pick<Sec
   return (
     <div
       className="world note"
+      data-bg={idea.bg}
+      data-paper={idea.paper}
       data-w={e.w}
       data-h={e.h}
       style={{ width: e.w, height: e.h }}
@@ -57,8 +59,8 @@ export function NoteStatic({ idea, sector, ref }: { idea: Idea; sector: Pick<Sec
   )
 }
 
-/** A note shrunk to the width of its container, at most `maxHeight` tall. */
-export function NoteMini({ idea, sector, maxHeight = 300 }: { idea: Idea; sector: Pick<Sector, 'name' | 'c'>; maxHeight?: number }) {
+/** A note shrunk to the width of its container, at most `maxHeight` tall. With `span`, only that much of the note's width is fitted and the rest is cut off, so the start stays readable. */
+export function NoteMini({ idea, sector, maxHeight = 300, span }: { idea: Idea; sector: Pick<Sector, 'name' | 'c'>; maxHeight?: number; span?: number }) {
   const box = useRef<HTMLDivElement>(null)
   const note = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -66,7 +68,7 @@ export function NoteMini({ idea, sector, maxHeight = 300 }: { idea: Idea; sector
       const m = box.current
       const w = note.current
       if (!m || !w) return
-      const k = m.clientWidth / Number(w.dataset.w)
+      const k = m.clientWidth / Math.min(span ?? Infinity, Number(w.dataset.w))
       w.style.transform = `scale(${k})`
       m.style.height = Math.min(Number(w.dataset.h) * k, maxHeight) + 'px'
     }

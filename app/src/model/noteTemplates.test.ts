@@ -38,12 +38,11 @@ test('a template is more than memos: the game plan has a table, the launch list 
   expect(blocksFromNoteTemplate('dev-launch', () => ++n)!.some((b) => b.list === 'check')).toBe(true)
 })
 
-test('templates for a sector come first, the rest after, grouped', () => {
-  const { fit, rest } = templatesFor('study')
+test('a sector is offered the templates of its own kind, its usual one first', () => {
+  const fit = templatesFor('study')
+  expect(fit).toHaveLength(5)
   expect(fit.every((t) => t.group === 'study')).toBe(true)
   expect(fit[0].k).toBe('study')
-  expect(rest.some((t) => t.group === 'dev')).toBe(true)
-  expect(rest.some((t) => t.group === 'study')).toBe(false)
 })
 
 test('an unknown template makes nothing', () => {

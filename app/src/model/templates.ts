@@ -1,4 +1,4 @@
-import type { Block, BlockType, ColorKey, FontKey, PenColor, Preset, TemplateKey } from './types'
+import type { Block, BlockType, ColorKey, FontKey, PaperPattern, PaperTint, PenColor, Preset, TemplateKey } from './types'
 
 export const TEMPLATES: Record<TemplateKey, { name: string; secs: [title: string, color: ColorKey, hint: string][] }> = {
   free: { name: '자유 (빈 노트)', secs: [['아이디어', 'y', '떠오르는 대로 적어보세요']] },
@@ -92,6 +92,8 @@ export const PALETTE: [color: string, name: string][] = [
   ['#92400e', '갈색'],
   ['#9ca3af', '회색'],
 ]
+export const PAPER_PATTERNS: [PaperPattern, string][] = [['grid', '모눈'], ['lines', '줄'], ['dots', '점'], ['plain', '무지']]
+export const PAPER_TINTS: [PaperTint, string][] = [['white', '기본'], ['cream', '크림'], ['mint', '민트'], ['sky', '하늘'], ['pink', '분홍'], ['gray', '회색']]
 export const DEFAULT_WIDTH = 246
 
 export const TYPES: Record<BlockType, { name: string; title: string; tip: string; icon: string }> = {

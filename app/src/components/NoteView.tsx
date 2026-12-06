@@ -175,7 +175,7 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
         picked={held.length}
         canUndo={canUndo}
         canRedo={canRedo}
-        onTab={(t) => choose(t === 'draw' ? lastDraw.current : 'edit')}
+        onDraw={() => choose(isDraw(mode) ? 'edit' : lastDraw.current)}
         onEraser={setEraser}
         onUndo={undo}
         onRedo={redo}

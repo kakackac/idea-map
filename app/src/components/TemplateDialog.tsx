@@ -1,32 +1,27 @@
-import { type FormEvent, useState } from 'react'
-import { GROUP_NAMES, type NoteTemplate, templatesFor } from '../model/noteTemplates'
+import { type FormEvent, useMemo, useState } from 'react'
+import { GROUP_NAMES, type NoteTemplate, blocksFromNoteTemplate, templatesFor } from '../model/noteTemplates'
 import { TYPES } from '../model/templates'
-import type { Sector, TemplateKey } from '../model/types'
+import type { Idea, Sector } from '../model/types'
 import { Modal } from './Modal'
+import { NoteMini } from './NoteStatic'
 
 /** What a template lays down, in a line: block titles, with the kind marked when it is not a memo. */
 const outline = (t: NoteTemplate) => t.parts.map((p) => (p.type === 'text' ? (p.extra?.list === 'check' ? p.title + '(체크)' : p.title) : `${p.title}(${TYPES[p.type].name})`)).join(' · ')
 
-function List({ items, onPick }: { items: NoteTemplate[]; onPick: (t: NoteTemplate) => void }) {
-  return (
-    <div className="pickl tpls">
-      {items.map((t) => (
-        <button key={t.k} type="button" onClick={() => onPick(t)}>
-          <b>{t.name}</b>
-          <span>{t.d}</span>
-          <small>{outline(t)}</small>
-        </button>
-      ))}
-    </div>
-  )
+/** A template as it will look on the paper, small. */
+function Preview({ t, sector }: { t: NoteTemplate; sector: Sector }) {
+  const idea = useMemo((): Idea => {
+    let n = 0
+    return { id: -1, s: sector.k, t: t.name, blocks: blocksFromNoteTemplate(t.k, () => ++n) ?? [], links: [], strokes: [] }
+  }, [t, sector.k])
+  return <NoteMini idea={idea} sector={sector} maxHeight={190} span={640} />
 }
 
-/** Pick a template for a new note in this sector (the ones that suit the sector first), then give the note its title. */
+/** Pick one of the templates that suit this sector, shown as small pictures, then give the new note its title. */
 export function TemplateDialog({ sector, onCreate, onClose }: { sector: Sector; onCreate: (title: string, template: string) => void; onClose: () => void }) {
   const [picked, setPicked] = useState<NoteTemplate | null>(null)
   const [title, setTitle] = useState('')
-  const { fit, rest } = templatesFor(sector.tpl)
-  const groups = (Object.keys(GROUP_NAMES) as TemplateKey[]).filter((g) => g !== sector.tpl)
+  const fit = templatesFor(sector.tpl)
 
   if (picked) {
     const submit = (e: FormEvent) => {
@@ -48,16 +43,17 @@ export function TemplateDialog({ sector, onCreate, onClose }: { sector: Sector; 
     )
   }
   return (
-    <Modal title="템플릿 고르기" onClose={onClose}>
-      <p className="note" style={{ margin: '0 0 4px' }}>{sector.name} 섹터에 새 노트를 만들어요. 이 섹터에 맞는 템플릿이 먼저 나와요.</p>
-      <h3 className="sech">{GROUP_NAMES[sector.tpl]}</h3>
-      <List items={fit} onPick={setPicked} />
-      {groups.map((g) => (
-        <section key={g}>
-          <h3 className="sech">{GROUP_NAMES[g]}</h3>
-          <List items={rest.filter((t) => t.group === g)} onPick={setPicked} />
-        </section>
-      ))}
+    <Modal title={sector.name + ' 템플릿'} onClose={onClose}>
+      <p className="note" style={{ margin: '0 0 12px' }}>{GROUP_NAMES[sector.tpl]} 섹터에 맞는 템플릿이에요. 고르면 그 모양으로 새 노트가 만들어져요.</p>
+      <div className="tgrid">
+        {fit.map((t) => (
+          <button key={t.k} type="button" className="tcard" onClick={() => setPicked(t)}>
+            <Preview t={t} sector={sector} />
+            <b>{t.name}</b>
+            <span>{t.d}</span>
+          </button>
+        ))}
+      </div>
       <div className="row">
         <button type="button" onClick={onClose}>닫기</button>
       </div>

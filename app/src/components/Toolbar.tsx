@@ -4,18 +4,16 @@ import { HL_WIDTHS, PALETTE, PEN_WIDTHS, TYPES } from '../model/templates'
 import type { BlockType, ShapeKind } from '../model/types'
 import { Icon } from './Icon'
 
-/** What a press on the paper does. The first two belong to the blocks tab, the rest to the drawing tab. */
+/** What a press on the paper does: pick and move blocks, connect them, or one of the drawing tools. */
 export type Mode = 'edit' | 'link' | 'pen' | 'pencil' | 'hl' | 'erase' | 'lasso' | ShapeKind
 export type Eraser = 'part' | 'stroke'
-export type Tab = 'blocks' | 'draw'
 
 export const isDraw = (m: Mode) => m !== 'edit' && m !== 'link'
 export const isShape = (m: Mode): m is ShapeKind => m === 'line' || m === 'arrow' || m === 'rect' || m === 'oval'
 
-const BLOCK_MODES: [Mode, string, string][] = [
-  ['edit', '선택', 'M6 4l12 8-5 1 3 6-2 1-3-6-4 3z'],
-  ['link', '연결', 'M4 12h13M13 7l5 5-5 5M2.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0'],
-]
+const EDIT: [Mode, string, string] = ['edit', '선택', 'M6 4l12 8-5 1 3 6-2 1-3-6-4 3z']
+const LINK: [Mode, string, string] = ['link', '연결', 'M4 12h13M13 7l5 5-5 5M2.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0']
+const DRAW_ICON = 'M4 20c3-1 4-4 6-4s2 3 4 3 3-5 6-6M14 4l4 4-7 7-4 1 1-4z'
 const PENS: [Mode, string, string][] = [
   ['pen', '펜', 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'],
   ['pencil', '연필', 'M4 20l1.5-5L15 5.5l3.5 3.5L9 18.5zM5.5 15l3.5 3.5M13 7.5l3.5 3.5'],
@@ -56,7 +54,8 @@ interface Props {
   picked: number
   canUndo: boolean
   canRedo: boolean
-  onTab(t: Tab): void
+  /** 그리기 was pressed: take up the drawing tool used last. */
+  onDraw(): void
   onAdd(type: BlockType): void
   onMode(m: Mode): void
   onPen(p: { c: string; s: number }): void
@@ -99,30 +98,17 @@ export function Toolbar(p: Props) {
   const custom = HEX.test(p.pen.c) && !PALETTE.some(([c]) => c === p.pen.c)
   const bar = (
     <div className="tools" role="toolbar" aria-label="도구">
-      <span className="tabs" role="tablist" aria-label="도구 종류">
-        <button type="button" role="tab" aria-selected={!draw} onClick={() => p.onTab('blocks')}>블록</button>
-        <button type="button" role="tab" aria-selected={draw} onClick={() => p.onTab('draw')}>그리기</button>
-      </span>
-      {!draw && (
-        <>
-          <span className="lbl">+ 추가</span>
-          {(Object.keys(TYPES) as BlockType[]).map((k) => (
-            <button key={k} type="button" onClick={() => p.onAdd(k)}><Icon d={TYPES[k].icon} />{TYPES[k].name}</button>
-          ))}
-          <i className="sep" />
-          {tools(BLOCK_MODES)}
-          <i className="sep" />
-          <button type="button" onClick={() => p.onMap(true)}><Icon d={MAP_ICON} />맵 보기</button>
-          {p.exportMenu}
-        </>
-      )}
-      {draw && (
-        <>
-          {tools(PENS)}
-          <i className="sep" />
-          {tools(SHAPES)}
-        </>
-      )}
+      <span className="lbl">+ 추가</span>
+      {(Object.keys(TYPES) as BlockType[]).map((k) => (
+        <button key={k} type="button" onClick={() => p.onAdd(k)}><Icon d={TYPES[k].icon} />{TYPES[k].name}</button>
+      ))}
+      <i className="sep" />
+      {tools([EDIT])}
+      <button type="button" aria-pressed={draw} aria-expanded={draw} onClick={p.onDraw}><Icon d={DRAW_ICON} />그리기</button>
+      {tools([LINK])}
+      <i className="sep" />
+      <button type="button" onClick={() => p.onMap(true)}><Icon d={MAP_ICON} />맵 보기</button>
+      {p.exportMenu}
       <i className="sep" />
       <button type="button" className="ic" onClick={p.onUndo} disabled={!p.canUndo} aria-label="되돌리기" title="되돌리기 (Ctrl+Z)"><Icon d={UNDO} /></button>
       <button type="button" className="ic" onClick={p.onRedo} disabled={!p.canRedo} aria-label="다시 하기" title="다시 하기 (Ctrl+Shift+Z)"><Icon d={REDO} /></button>
@@ -130,10 +116,15 @@ export function Toolbar(p: Props) {
     </div>
   )
   if (!draw) return bar
-  // The options of the tool in hand get a bar of their own, always there, so the paper does not jump when the tool changes.
+  // Drawing opens two more bars: the tools, and the options of the tool in hand. The second is always there, so the paper does not jump when the tool changes.
   return (
     <>
       {bar}
+      <div className="tools draw" role="toolbar" aria-label="그리기 도구">
+        {tools(PENS)}
+        <i className="sep" />
+        {tools(SHAPES)}
+      </div>
       <div className="tools opts" role="group" aria-label="도구 설정">
           {(inking || (p.mode === 'lasso' && p.picked > 0)) && (
           <span className="pal" role="group" aria-label={p.mode === 'lasso' ? '선택한 획의 색' : '펜 색'}>

@@ -487,7 +487,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
 
   return (
     <div className="sizer" style={{ width: W * z, height: H * z }}>
-      <div className="world" ref={world} style={{ width: W, height: H, transform: `scale(${z})` }} onPointerDown={onDown} onDoubleClick={onDouble}>
+      <div className="world" ref={world} data-bg={idea.bg} data-paper={idea.paper} style={{ width: W, height: H, transform: `scale(${z})` }} onPointerDown={onDown} onDoubleClick={onDouble}>
         <LinksLayer idea={shown} temp={linkFrom !== null && linkPt ? { from: linkFrom, pt: linkPt } : null} />
         {editing === 't' ? (
           <input

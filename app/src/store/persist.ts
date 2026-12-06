@@ -87,8 +87,13 @@ export function repairData(d: Data): Data {
         return out
       })
       .filter((s) => s.p.length)
+    const { bg: _bg, paper: _paper, ...rest } = i
+    const bg = oneOf(i.bg, ['lines', 'dots', 'plain'])
+    const paper = oneOf(i.paper, ['cream', 'mint', 'sky', 'pink', 'gray'])
     return {
-      ...i,
+      ...rest,
+      ...(bg ? { bg } : {}),
+      ...(paper ? { paper } : {}),
       t: typeof i.t === 'string' ? i.t : '',
       blocks,
       links: (Array.isArray(i.links) ? i.links : []).filter((l) => isObj(l) && ids.has(l.a) && ids.has(l.b) && l.a !== l.b),

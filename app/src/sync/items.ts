@@ -32,7 +32,7 @@ export function flatten(d: Data): Map<string, Item> {
   })
   for (const i of d.ideas) {
     let it = ideaCache.get(i)
-    if (!it) ideaCache.set(i, (it = { kind: 'idea', id: String(i.id), data: { s: i.s, t: i.t, auto: i.auto, links: i.links, strokes: i.strokes } }))
+    if (!it) ideaCache.set(i, (it = { kind: 'idea', id: String(i.id), data: { s: i.s, t: i.t, auto: i.auto, links: i.links, strokes: i.strokes, bg: i.bg, paper: i.paper } }))
     put(it)
     for (const b of i.blocks) {
       const id = i.id + ':' + b.id

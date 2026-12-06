@@ -57,10 +57,17 @@ export interface Stroke {
   sh?: boolean
 }
 
+export type PaperPattern = 'grid' | 'lines' | 'dots' | 'plain'
+export type PaperTint = 'white' | 'cream' | 'mint' | 'sky' | 'pink' | 'gray'
+
 export interface Idea {
   id: number
   s: string
   t: string
+  /** The pattern on the note's paper; squared paper when missing. */
+  bg?: PaperPattern
+  /** The colour of the note's paper; white (dark in dark mode) when missing. */
+  paper?: PaperTint
   blocks: Block[]
   links: Link[]
   strokes: Stroke[]

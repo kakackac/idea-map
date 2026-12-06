@@ -6,7 +6,7 @@ type Props = Parameters<typeof Toolbar>[0]
 const show = (over: Partial<Props> = {}) => {
   const p: Props = {
     mode: 'edit', mapOn: false, pen: { c: 'ink', s: 2.6 }, eraser: 'part', picked: 0, canUndo: false, canRedo: false,
-    onTab: vi.fn(), onAdd: vi.fn(), onMode: vi.fn(), onPen: vi.fn(), onEraser: vi.fn(), onClear: vi.fn(), onUndo: vi.fn(), onRedo: vi.fn(),
+    onDraw: vi.fn(), onAdd: vi.fn(), onMode: vi.fn(), onPen: vi.fn(), onEraser: vi.fn(), onClear: vi.fn(), onUndo: vi.fn(), onRedo: vi.fn(),
     onPickedDelete: vi.fn(), onPickedCopy: vi.fn(), onMap: vi.fn(), exportMenu: null, ...over,
   }
   render(<Toolbar {...p} />)
@@ -14,27 +14,31 @@ const show = (over: Partial<Props> = {}) => {
 }
 const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
 
-test('the blocks tab holds what goes on the note; drawing tools stay out of the way', async () => {
+test('one bar holds everything: blocks to add, then 선택, 그리기 and 연결; drawing tools wait until 그리기 is on', async () => {
   const p = show()
-  expect(screen.getByRole('tab', { name: '블록' })).toHaveAttribute('aria-selected', 'true')
-  expect(names()).toEqual(expect.arrayContaining(['메모', '표', '선택', '연결', '맵 보기']))
+  expect(screen.queryByRole('tab')).toBeNull()
+  const all = names()
+  expect(all).toEqual(expect.arrayContaining(['메모', '표', '선택', '그리기', '연결', '맵 보기']))
+  expect(all.indexOf('그리기')).toBe(all.indexOf('선택') + 1)
+  expect(screen.getByRole('button', { name: '그리기' })).toHaveAttribute('aria-pressed', 'false')
   expect(screen.queryByRole('button', { name: '형광펜' })).toBeNull()
-  await userEvent.click(screen.getByRole('tab', { name: '그리기' }))
-  expect(p.onTab).toHaveBeenCalledWith('draw')
+  await userEvent.click(screen.getByRole('button', { name: '그리기' }))
+  expect(p.onDraw).toHaveBeenCalled()
 })
 
-test('the drawing tab holds pens, shapes, eraser and lasso', async () => {
+test('with 그리기 on, a second bar holds pens, shapes, eraser and lasso, and the first bar stays', async () => {
   const p = show({ mode: 'pen' })
-  expect(screen.getByRole('tab', { name: '그리기' })).toHaveAttribute('aria-selected', 'true')
-  expect(screen.queryByRole('button', { name: '메모' })).toBeNull()
+  expect(screen.getByRole('button', { name: '그리기' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: '선택' })).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('button', { name: '메모' })).toBeInTheDocument()
   for (const n of ['펜', '연필', '형광펜', '지우개', '올가미', '직선', '화살표', '사각형', '원']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '펜' })).toHaveAttribute('aria-pressed', 'true')
   await userEvent.click(screen.getByRole('button', { name: '형광펜' }))
   expect(p.onMode).toHaveBeenCalledWith('hl')
   await userEvent.click(screen.getByRole('button', { name: '사각형' }))
   expect(p.onMode).toHaveBeenCalledWith('rect')
-  await userEvent.click(screen.getByRole('tab', { name: '블록' }))
-  expect(p.onTab).toHaveBeenCalledWith('blocks')
+  await userEvent.click(screen.getByRole('button', { name: '선택' }))
+  expect(p.onMode).toHaveBeenCalledWith('edit')
 })
 
 test('a pen has ten colours, any other colour by hand, and its widths', async () => {

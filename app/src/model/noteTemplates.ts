@@ -180,9 +180,9 @@ const more: NoteTemplate[] = [
 
 export const NOTE_TEMPLATES: NoteTemplate[] = [...base, ...more]
 
-/** The templates that suit a sector's kind, its own first, and all the others. */
-export function templatesFor(group: TemplateKey): { fit: NoteTemplate[]; rest: NoteTemplate[] } {
-  return { fit: NOTE_TEMPLATES.filter((t) => t.group === group), rest: NOTE_TEMPLATES.filter((t) => t.group !== group) }
+/** The templates that suit a sector's kind, its usual one first. */
+export function templatesFor(group: TemplateKey): NoteTemplate[] {
+  return NOTE_TEMPLATES.filter((t) => t.group === group)
 }
 
 /** The blocks a template starts a note with, or null when there is no such template. */

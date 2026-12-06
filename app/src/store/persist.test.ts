@@ -107,3 +107,13 @@ test('pen kinds, shapes and custom colours survive a reload; nonsense falls back
   expect(out[1]).toEqual({ p: [[0, 0], [5, 5]], c: 'blue', s: 2, sh: true })
   expect(out[2]).toEqual({ p: [[0, 0], [5, 5]], c: 'ink', s: 2 })
 })
+
+test('a note’s paper survives a reload; an unknown pattern or colour is dropped', () => {
+  const d = sampleData()
+  d.ideas[0] = { ...d.ideas[0], bg: 'lines', paper: 'sky' }
+  d.ideas[1] = { ...d.ideas[1], bg: 'zebra', paper: 'url(x)' } as never
+  const out = repairData(JSON.parse(JSON.stringify(d))).ideas
+  expect(out[0]).toMatchObject({ bg: 'lines', paper: 'sky' })
+  expect(out[1].bg).toBeUndefined()
+  expect(out[1].paper).toBeUndefined()
+})

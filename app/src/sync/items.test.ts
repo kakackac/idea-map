@@ -93,3 +93,11 @@ test('the same data with its fields in another order is not a change', () => {
   const b = new Map([...a].map(([k, v]) => [k, { ...v, data: Object.fromEntries(Object.entries(v.data).reverse()) }]))
   expect(diff(a, b)).toEqual([])
 })
+
+test('a note’s paper travels with the note', () => {
+  const d = sampleData()
+  d.ideas[0] = { ...d.ideas[0], bg: 'dots', paper: 'pink' }
+  const back = rebuild(flatten(d).values())
+  expect(back.ideas[0]).toMatchObject({ bg: 'dots', paper: 'pink' })
+  expect(flatten(sampleData()).get('idea:1')!.data).not.toHaveProperty('bg', expect.anything())
+})
