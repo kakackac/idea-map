@@ -56,7 +56,7 @@ const setEngine = (e: Engine | null) => {
 }
 
 const setNotes = (d: Data) => {
-  useStore.setState({ sectors: d.sectors, ideas: d.ideas })
+  useStore.setState({ sectors: d.sectors, ideas: d.ideas, removed: null })
   useStore.setState({ saveFailed: !save(d) })
 }
 

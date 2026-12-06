@@ -44,8 +44,18 @@ export function NoteView({ idea, sector, startEditing }: { idea: Idea; sector: S
     setReveal(false)
     frame.current?.querySelector('.ed')?.scrollIntoView?.({ block: 'center', inline: 'center' })
   }, [reveal])
+  const removed = useStore((x) => x.removed)
+  const undoable = removed?.ideaId === idea.id ? removed : null
+  // The offer to put a deleted block back goes away by itself.
   useEffect(() => {
-    frame.current?.scrollTo?.(0, 0)
+    if (!removed) return
+    const t = setTimeout(() => store().forgetRemoved(), 10_000)
+    return () => clearTimeout(t)
+  }, [removed, store])
+  useEffect(() => {
+    const f = frame.current
+    // The map grows out from its middle, so that is where it opens; a note opens at its top-left.
+    f?.scrollTo?.(mapOn ? Math.max(0, (f.scrollWidth - f.clientWidth) / 2) : 0, 0)
   }, [mapOn])
 
   const z = mapOn ? mapZoom : zoom
@@ -80,7 +90,8 @@ export function NoteView({ idea, sector, startEditing }: { idea: Idea; sector: S
           setEditing(null)
           if (on) {
             const fit = Math.floor(((frame.current?.clientWidth || 1000) / layoutMap(idea).w) * 10) / 10
-            setMapZoom(clamp(fit, 0.4, 1))
+            // Below 60% the handwriting is too small to read on a phone; the map scrolls sideways instead.
+            setMapZoom(clamp(fit, 0.6, 1))
             setMode('edit')
           }
           setMapOn(on)
@@ -88,6 +99,12 @@ export function NoteView({ idea, sector, startEditing }: { idea: Idea; sector: S
         onZoom={step}
         exportMenu={<ExportMenu idea={idea} sector={sector} />}
       />
+      {undoable && (
+        <p className="undo" role="status">
+          블록을 지웠어요.
+          <button type="button" onClick={() => store().restoreBlock()}>되돌리기</button>
+        </p>
+      )}
       <main className="sheet" ref={frame} data-mode={mode}>
         {mapOn ? (
           <MindMap

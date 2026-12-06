@@ -94,3 +94,18 @@ test('a notice says when stored notes could not be read and were set aside', () 
   expect(screen.getByText(/저장돼 있던 노트를 읽지 못해 예시 노트로 시작했어요/)).toBeInTheDocument()
   useStore.setState({ setAside: false })
 })
+
+test('deleting a block offers to put it back', async () => {
+  const user = userEvent.setup()
+  useStore.setState({ removed: null })
+  const { container } = open('/app/dev/1')
+  const count = () => container.querySelectorAll('.sheet .world > .blk').length
+  const n = count()
+  await user.dblClick(container.querySelector('.sheet .world > .blk h3')!)
+  await user.click(await screen.findByRole('button', { name: '삭제' }))
+  expect(count()).toBe(n - 1)
+  expect(screen.getByRole('status')).toHaveTextContent('블록을 지웠어요')
+  await user.click(screen.getByRole('button', { name: '되돌리기' }))
+  expect(count()).toBe(n)
+  expect(screen.queryByText('블록을 지웠어요')).not.toBeInTheDocument()
+})

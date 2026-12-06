@@ -22,6 +22,10 @@ interface State {
   addBlock(ideaId: number, type: BlockType, at: { x: number; y: number }, preset?: Preset['x']): number
   updateBlock(ideaId: number, blockId: number, patch: Partial<Block>): void
   removeBlock(ideaId: number, blockId: number): void
+  /** The block deleted last, kept (for this visit only) so the deletion can be undone. */
+  removed: { ideaId: number; block: Block; links: Idea['links']; index: number } | null
+  restoreBlock(): void
+  forgetRemoved(): void
   toggleLink(ideaId: number, a: number, b: number): void
   setStrokes(ideaId: number, strokes: Stroke[]): void
   placeBlocks(ideaId: number, heights: number[], force?: boolean): void
@@ -126,7 +130,29 @@ export const useStore = create<State>()((set, get) => {
         blocks: i.blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)),
       }))
     },
+    removed: null,
+    restoreBlock() {
+      const r = get().removed
+      if (!r) return
+      set({ removed: null })
+      editIdea(r.ideaId, (i) =>
+        i.blocks.some((b) => b.id === r.block.id)
+          ? i
+          : {
+              ...i,
+              blocks: [...i.blocks.slice(0, r.index), r.block, ...i.blocks.slice(r.index)],
+              // Arrows to blocks deleted since then stay gone.
+              links: [...i.links, ...r.links.filter((l) => [l.a, l.b].every((id) => id === r.block.id || i.blocks.some((b) => b.id === id)))],
+            },
+      )
+    },
+    forgetRemoved() {
+      if (get().removed) set({ removed: null })
+    },
     removeBlock(ideaId, blockId) {
+      const idea = get().ideas.find((i) => i.id === ideaId)
+      const index = idea?.blocks.findIndex((b) => b.id === blockId) ?? -1
+      if (idea && index >= 0) set({ removed: { ideaId, block: idea.blocks[index], links: idea.links.filter((l) => l.a === blockId || l.b === blockId), index } })
       editIdea(ideaId, (i) => ({
         ...i,
         blocks: i.blocks.filter((b) => b.id !== blockId),

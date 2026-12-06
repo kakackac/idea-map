@@ -119,3 +119,26 @@ test('new ideas and blocks get ids that will not collide with another device', (
   expect(block).toBeGreaterThan(1e12)
   expect(st().ideas.find((i) => i.id === idea)!.blocks.every((b) => b.id > 1e12)).toBe(true)
 })
+
+test('a removed block can be put back, with its place and its arrows', () => {
+  useStore.setState({ ...sampleData(), removed: null })
+  const before = structuredClone(useStore.getState().ideas.find((i) => i.id === 1)!)
+  useStore.getState().removeBlock(1, 101)
+  expect(useStore.getState().ideas.find((i) => i.id === 1)!.blocks.some((b) => b.id === 101)).toBe(false)
+  expect(useStore.getState().removed).toMatchObject({ ideaId: 1, block: { id: 101 } })
+  useStore.getState().restoreBlock()
+  const after = useStore.getState().ideas.find((i) => i.id === 1)!
+  expect(after.blocks.map((b) => b.id)).toEqual(before.blocks.map((b) => b.id))
+  expect(after.links).toEqual(expect.arrayContaining(before.links))
+  expect(after.links).toHaveLength(before.links.length)
+  expect(useStore.getState().removed).toBeNull()
+})
+
+test('putting back does nothing when the note itself is gone', () => {
+  useStore.setState({ ...sampleData(), removed: null })
+  useStore.getState().removeBlock(1, 101)
+  useStore.getState().removeIdea(1)
+  useStore.getState().restoreBlock()
+  expect(useStore.getState().ideas.some((i) => i.id === 1)).toBe(false)
+  expect(useStore.getState().removed).toBeNull()
+})

@@ -63,6 +63,8 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .menu .pop { position: absolute; top: 100%; left: 0; margin-top: 4px; z-index: 20; display: grid; gap: 4px; padding: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px #0003; min-width: 150px; }
 .menu .pop button { justify-content: flex-start; white-space: nowrap; }
 
+.undo { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30; margin: 0; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 15px; box-shadow: 0 6px 20px #0004; white-space: nowrap; }
+.undo button { min-height: 38px; border-radius: 999px; font-weight: 700; }
 .sheet { position: relative; background: var(--paper); border-radius: 0 0 14px 14px; overflow: auto; height: clamp(440px, 74vh, 1000px); }
 .sheet.all { height: auto; overflow: visible; border-radius: 0 14px 14px 14px; padding: 16px; }
 .world { position: relative; transform-origin: 0 0; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 18px 18px; font-family: Gaegu, "IBM Plex Sans KR", cursive; }
@@ -187,8 +189,23 @@ mark { background: rgba(255, 214, 0, .5); color: inherit; border-radius: 3px; pa
 .legal .draft { border: 2px dashed var(--line); border-radius: 12px; padding: 10px 14px; background: var(--paper); font-size: 14px; }
 .legal li { margin: 4px 0; }
 
+/* Phones: the note is the point, so everything above it is one row each and scrolls sideways. */
 @media (max-width: 600px) {
-  .top h1 { width: 100%; }
-  .tools { border-radius: 0; }
-  .tools > span:first-child { width: 100%; }
+  .wrap { padding: 8px 8px 20px; }
+  .top { gap: 8px; }
+  .top h1 { order: 1; flex: 1; margin: 0; font-size: 18px; }
+  .top .acct { order: 2; min-height: 38px; }
+  .sectors { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sectors::-webkit-scrollbar, .tools::-webkit-scrollbar, .ideas::-webkit-scrollbar { display: none; }
+  .sectors button { flex: none; min-height: 40px; }
+  .ideas { margin-top: 8px; scrollbar-width: none; }
+  .ideas button { min-height: 40px; }
+  .ideas button[aria-selected=true] { min-height: 44px; }
+  .tools { border-radius: 0; flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px; scrollbar-width: none; }
+  .tools > * { flex: none; }
+  .tools > span:first-child, .tools .mtip { display: none; }
+  .tools button { white-space: nowrap; }
+  .menu { position: static; }
+  .menu .pop { position: fixed; left: 10px; right: 10px; bottom: 10px; top: auto; }
+  .sheet { height: calc(100dvh - 226px); min-height: 360px; }
 }
