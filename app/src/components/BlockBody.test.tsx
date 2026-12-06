@@ -61,3 +61,16 @@ test('a photo block without a photo asks for one', () => {
   render(<BlockBody block={makeBlock(1, 'image', 't')} />)
   expect(screen.getByText('눌러서 사진을 골라주세요')).toBeInTheDocument()
 })
+
+test('a memo can be shown without the dots in front of its lines', () => {
+  const { container, rerender } = render(<BlockBody block={makeBlock(1, 'text', 't', ['a', 'b'])} />)
+  expect(container.querySelector('ul')).not.toHaveClass('plain')
+  rerender(<BlockBody block={{ ...makeBlock(1, 'text', 't', ['a', 'b']), bullets: false }} />)
+  expect(container.querySelector('ul')).toHaveClass('plain')
+})
+
+test('a link whose title is known shows the title', () => {
+  render(<BlockBody block={{ ...makeBlock(1, 'link', 't', ['https://youtu.be/abc']), name: '레벨 디자인 강연' }} />)
+  expect(screen.getByRole('link')).toHaveTextContent('레벨 디자인 강연')
+  expect(screen.getByRole('link')).toHaveTextContent('youtu.be')
+})

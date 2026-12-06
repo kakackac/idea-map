@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { shrinkImage } from '../lib/image'
 import { COLORS, FONTS, FONT_SIZES, TYPES } from '../model/templates'
-import type { Block, ChartKind, FontKey } from '../model/types'
+import type { Block, FontKey } from '../model/types'
+import { nameLink } from '../store/linkName'
 import { useStore } from '../store/store'
 import { GridEditor, trimGrid } from './GridEditor'
 import { RichEditor, type RichHandle } from './RichEditor'
-
-const KINDS: [ChartKind, string][] = [['bar', '막대'], ['line', '선'], ['pie', '원']]
 
 /** The panel that replaces a block while it is being edited. Saves on 완료, Escape, or a press anywhere outside it. */
 export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: number; block: Block; zoom?: number; onClose: () => void }) {
@@ -25,7 +24,7 @@ export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: n
   const [ff, setFf] = useState<FontKey>(b.ff ?? 'hand')
   const [c, setC] = useState(b.c)
   const [sum, setSum] = useState(!!b.sum)
-  const [kind, setKind] = useState<ChartKind>(b.kind ?? 'bar')
+  const [bullets, setBullets] = useState(b.bullets !== false)
   const [src, setSrc] = useState(b.src)
   const [photoError, setPhotoError] = useState(false)
 
@@ -34,16 +33,21 @@ export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: n
   const write = () => {
     if (done.current) return
     const patch: Partial<Block> = { title: title.trim() || T.title, c, fs, ff }
-    if (b.type === 'text') patch.lines = rich.current?.lines() ?? typed.current
+    if (b.type === 'text') Object.assign(patch, { lines: rich.current?.lines() ?? typed.current, bullets })
     else if (b.type === 'table') Object.assign(patch, { cells: trimGrid(grid), sum })
-    else if (b.type === 'chart') Object.assign(patch, { rows: trimGrid(grid) as [string, string][], kind })
+    else if (b.type === 'chart') patch.rows = trimGrid(grid) as [string, string][]
     else patch.lines = text.split('\n').map((x) => x.trim()).filter(Boolean)
     if (b.type === 'image') patch.src = src
-    const was: Partial<Block> = { ...b, fs: b.fs || 1, ff: b.ff ?? 'hand', sum: !!b.sum, kind: b.kind ?? 'bar' }
-    const changed = Object.fromEntries(
+    // A title looked up for the old address does not describe a new one.
+    const readdressed = b.type === 'link' && patch.lines?.[0] !== b.lines[0]
+    if (readdressed) patch.name = undefined
+    const was: Partial<Block> = { ...b, fs: b.fs || 1, ff: b.ff ?? 'hand', sum: !!b.sum, bullets: b.bullets !== false }
+    const changed: Partial<Block> = Object.fromEntries(
       Object.entries(patch).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k as keyof Block])),
     )
+    if (readdressed && b.name) changed.name = undefined
     if (Object.keys(changed).length) useStore.getState().updateBlock(ideaId, b.id, changed)
+    if (b.type === 'link' && (readdressed || !b.name)) void nameLink(ideaId, b.id)
   }
   const saveRef = useRef(() => {})
   saveRef.current = () => {
@@ -110,6 +114,7 @@ export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: n
         <button type="button" onClick={() => step(-1)} aria-label="글씨 작게">가 −</button>
         <button type="button" onClick={() => step(1)} aria-label="글씨 크게">가 +</button>
         <button type="button" onClick={() => setFf(fontKeys[(fontKeys.indexOf(ff) + 1) % fontKeys.length])}>글꼴: {FONTS[ff][0]}</button>
+        {b.type === 'text' && <button type="button" aria-pressed={bullets} aria-label="줄 앞 점" onClick={() => setBullets(!bullets)}>• 점</button>}
       </div>
 
       {b.type === 'text' && <RichEditor ref={rich} lines={b.lines ?? []} style={noteFont} onLines={(l) => (typed.current = l)} />}
@@ -125,11 +130,6 @@ export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: n
 
       {b.type === 'chart' && (
         <>
-          <div className="row">
-            {KINDS.map(([k, n]) => (
-              <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{n}</button>
-            ))}
-          </div>
           <GridEditor mode="chart" value={grid} onChange={setGrid} />
         </>
       )}

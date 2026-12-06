@@ -1,9 +1,13 @@
-import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { extent } from '../lib/geometry'
+import { shrinkImage } from '../lib/image'
 import { eraseAt, strokeSegments } from '../lib/ink'
-import { type Handle, resize } from '../lib/layout'
+import { type Handle, findFreeSpot, resize } from '../lib/layout'
+import { fromClipboardText } from '../lib/paste'
 import { PEN_COLORS } from '../model/templates'
 import type { Block, Idea, PenColor, Point, Sector, Stroke } from '../model/types'
+import { nameLink } from '../store/linkName'
 import { useStore } from '../store/store'
 import { BlockEditor } from './BlockEditor'
 import { BlockView } from './BlockView'
@@ -46,6 +50,10 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
   /** The pointer that owns the gesture in progress; every other pointer (a resting palm, a second finger) is ignored until it ends. */
   const owner = useRef<number | null>(null)
   const penSeen = useRef(false)
+  /** Where on the paper the pointer was last seen: typed and pasted things land there. */
+  const lastPt = useRef<[number, number] | null>(null)
+  const lastTap = useRef({ t: 0, x: 0, y: 0 })
+  const madeAt = useRef(0)
   const [live, setLive] = useState<{ id: number; patch: Partial<Block> } | null>(null)
   const [linkFrom, setLinkFrom] = useState<number | null>(null)
   const [linkPt, setLinkPt] = useState<[number, number] | null>(null)
@@ -124,7 +132,45 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
     g.style.stroke = s ? PEN_COLORS[s.c] : ''
   }
 
+  const isPaper = (t: EventTarget | null) => t instanceof Element && !t.closest('.blk,.ttl,.ttlin,.ed,a,button,input,textarea')
+  /** Where something new goes: under the pointer when it is in sight, otherwise the first free place in view. */
+  const spot = (w = 246) => {
+    const f = frame.current
+    const view = f ? { x: f.scrollLeft / z, y: f.scrollTop / z, w: f.clientWidth / z, h: f.clientHeight / z } : { x: 0, y: 0, w: 1000, h: 700 }
+    const p = lastPt.current
+    if (p && f && p[0] >= view.x && p[0] <= view.x + view.w && p[1] >= view.y && p[1] <= view.y + view.h) {
+      // The next thing goes a little further on, not exactly on top.
+      lastPt.current = [p[0] + 28, p[1] + 28]
+      return { x: Math.max(0, p[0]), y: Math.max(0, p[1]) }
+    }
+    return findFreeSpot(idea.blocks, view, w)
+  }
+  /** A memo to type into straight away, with no dots in front of its lines. */
+  const startMemo = (at: { x: number; y: number }) => {
+    madeAt.current = Date.now()
+    const id = store().addBlock(idea.id, 'text', at, { bullets: false })
+    // Shown at once, so a key already on its way down lands in the new memo.
+    flushSync(() => setEditing(id))
+  }
+  const onDouble = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (mode !== 'edit' || editing !== null || !isPaper(e.target) || Date.now() - madeAt.current < 600) return
+    const [x, y] = wpos(e)
+    startMemo({ x, y })
+  }
+
   const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    lastPt.current = wpos(e)
+    if (e.pointerType === 'touch' && mode === 'edit' && editing === null && isPaper(e.target)) {
+      // Two quick taps on empty paper: not every phone browser reports that as a double-click.
+      const now = Date.now()
+      const l = lastTap.current
+      if (now - l.t < 350 && Math.hypot(e.clientX - l.x, e.clientY - l.y) < 30) {
+        lastTap.current.t = 0
+        const [x, y] = lastPt.current
+        return startMemo({ x, y })
+      }
+      lastTap.current = { t: now, x: e.clientX, y: e.clientY }
+    }
     if (act.current) return
     begin(e)
     if (act.current) owner.current = e.pointerId
@@ -193,6 +239,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
   const onMove = (e: PointerEvent) => {
     const a = act.current
     if (!a) {
+      if (world.current && e.target instanceof Node && world.current.contains(e.target)) lastPt.current = wpos(e)
       if (mode === 'link' && linkFrom !== null) setLinkPt(wpos(e))
       return
     }
@@ -288,20 +335,73 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
     }
   }
 
+  /** True when keys and pastes belong to the paper: nothing is being edited, no field has the focus, no dialog is open. */
+  const paperHasKeys = () => {
+    if (mode !== 'edit' || editing !== null || document.querySelector('[role=dialog]')) return false
+    const a = document.activeElement
+    return !a || a === document.body || a instanceof HTMLButtonElement || a === frame.current
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !paperHasKeys()) return
+    // A letter, digit or sign, or the first key of a Korean syllable (reported as "Process"). Space and Enter keep their usual jobs.
+    if (!((e.key.length === 1 && e.key !== ' ') || e.key === 'Process')) return
+    startMemo(spot())
+  }
+  const onPaste = (e: ClipboardEvent) => {
+    const cd = e.clipboardData
+    if (!cd || e.defaultPrevented || !paperHasKeys()) return
+    const photo = Array.from(cd.files ?? []).find((f) => f.type.startsWith('image/'))
+    if (photo) {
+      e.preventDefault()
+      const at = spot()
+      const id = idea.id
+      // A file that turns out not to be a picture is dropped: there is nothing to show for it.
+      shrinkImage(photo).then((src) => useStore.getState().ideas.some((i) => i.id === id) && store().addBlock(id, 'image', at, { src }), () => {})
+      return
+    }
+    const got = fromClipboardText(cd.getData('text/plain'))
+    if (!got) return
+    e.preventDefault()
+    const blockId = store().addBlock(idea.id, got.type, spot(), got.type === 'text' ? { lines: got.lines, bullets: false } : { lines: got.lines })
+    if (got.type === 'link') void nameLink(idea.id, blockId)
+  }
+  /** A second finger means a pinch: whatever the first finger had started is dropped. */
+  const onTouches = (e: TouchEvent) => {
+    if (e.touches.length < 2 || !act.current) return
+    const a = act.current
+    act.current = null
+    drawLive(null)
+    setLive(null)
+    setInkLocal(null)
+    if (a.k === 'link') {
+      setLinkFrom(null)
+      setLinkPt(null)
+    }
+  }
+
   // Window-level listeners instead of pointer capture, so a plain click on a link inside a block still works.
-  const handlers = useRef({ onMove, onUp, onCancel })
-  handlers.current = { onMove, onUp, onCancel }
+  const handlers = useRef({ onMove, onUp, onCancel, onKey, onPaste, onTouches })
+  handlers.current = { onMove, onUp, onCancel, onKey, onPaste, onTouches }
   useEffect(() => {
     const move = (e: PointerEvent) => handlers.current.onMove(e)
     const up = (e: PointerEvent) => handlers.current.onUp(e)
     const cancel = (e: PointerEvent) => handlers.current.onCancel(e)
+    const key = (e: KeyboardEvent) => handlers.current.onKey(e)
+    const paste = (e: ClipboardEvent) => handlers.current.onPaste(e)
+    const touches = (e: TouchEvent) => handlers.current.onTouches(e)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)
+    window.addEventListener('touchstart', touches, { passive: true })
+    document.addEventListener('keydown', key)
+    document.addEventListener('paste', paste)
     return () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('touchstart', touches)
+      document.removeEventListener('keydown', key)
+      document.removeEventListener('paste', paste)
     }
   }, [])
 
@@ -317,7 +417,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
 
   return (
     <div className="sizer" style={{ width: W * z, height: H * z }}>
-      <div className="world" ref={world} style={{ width: W, height: H, transform: `scale(${z})` }} onPointerDown={onDown}>
+      <div className="world" ref={world} style={{ width: W, height: H, transform: `scale(${z})` }} onPointerDown={onDown} onDoubleClick={onDouble}>
         <LinksLayer idea={shown} temp={linkFrom !== null && linkPt ? { from: linkFrom, pt: linkPt } : null} />
         {editing === 't' ? (
           <input

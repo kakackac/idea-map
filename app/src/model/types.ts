@@ -24,6 +24,10 @@ export interface Block {
   sum?: boolean
   kind?: ChartKind
   rows?: [string, string][]
+  /** Memo lines start with a dot unless this is false. */
+  bullets?: boolean
+  /** The title of the page a link block points to, when it could be looked up. */
+  name?: string
 }
 
 export interface Link {

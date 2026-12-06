@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { newId } from '../lib/id'
 import { masonry } from '../lib/layout'
 import { COLORS, SECTOR_COLORS, TYPES, blocksFromTemplate, makeBlock } from '../model/templates'
-import type { Block, BlockType, Idea, Preset, Sector, Stroke, TemplateKey } from '../model/types'
+import type { Block, BlockType, Idea, Sector, Stroke, TemplateKey } from '../model/types'
 import { KEY, load, parseStored, save } from './persist'
 
 interface State {
@@ -19,7 +19,7 @@ interface State {
   addIdea(sectorKey: string, title: string): number
   renameIdea(id: number, title: string): void
   removeIdea(id: number): void
-  addBlock(ideaId: number, type: BlockType, at: { x: number; y: number }, preset?: Preset['x']): number
+  addBlock(ideaId: number, type: BlockType, at: { x: number; y: number }, preset?: Partial<Block>): number
   updateBlock(ideaId: number, blockId: number, patch: Partial<Block>): void
   removeBlock(ideaId: number, blockId: number): void
   /** The block deleted last, kept (for this visit only) so the deletion can be undone. */

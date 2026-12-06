@@ -65,7 +65,7 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 
 .undo { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30; margin: 0; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 15px; box-shadow: 0 6px 20px #0004; white-space: nowrap; }
 .undo button { min-height: 38px; border-radius: 999px; font-weight: 700; }
-.sheet { position: relative; background: var(--paper); border-radius: 0 0 14px 14px; overflow: auto; height: clamp(440px, 74vh, 1000px); }
+.sheet { touch-action: pan-x pan-y; position: relative; background: var(--paper); border-radius: 0 0 14px 14px; overflow: auto; height: clamp(440px, 74vh, 1000px); }
 .sheet.all { height: auto; overflow: visible; border-radius: 0 14px 14px 14px; padding: 16px; }
 .world { position: relative; transform-origin: 0 0; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 18px 18px; font-family: Gaegu, "IBM Plex Sans KR", cursive; }
 .world > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -83,6 +83,7 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .blk h3 { display: inline-block; margin: 0 0 3px; font-size: 1.12em; line-height: 1.25; font-weight: 700; padding: 0 8px; border-radius: 8px 14px 10px 12px; background: var(--hl); transform: rotate(-1deg); }
 .blk ul { margin: 0; padding-left: 1em; font-size: 1em; line-height: 1.25; }
 .blk li { margin: 2px 0; }
+.blk ul.plain { list-style: none; padding-left: 2px; }
 mark { background: rgba(255, 214, 0, .5); color: inherit; border-radius: 3px; padding: 0 1px; }
 .hint { color: var(--mute); border: 2px dashed var(--line); border-radius: 8px; padding: 3px 8px; font-size: .88em; line-height: 1.3; }
 .math { font-size: 1.05em; line-height: 1.35; }

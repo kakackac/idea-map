@@ -39,3 +39,89 @@ test('a second pointer pressed during a stroke does not start another', () => {
   expect(idea().strokes).toHaveLength(1)
   expect(idea().strokes[0].p[0]).toEqual([10, 10])
 })
+
+function edit() {
+  const d = sampleData()
+  const setEditing = vi.fn()
+  const utils = render(
+    <Canvas idea={idea()} sector={d.sectors[2]} mode="edit" zoom={1} pen={{ c: 'ink', s: 2.6 }} editing={null} setEditing={setEditing} onInkChange={() => {}} frame={createRef()} />,
+  )
+  return { world: utils.container.querySelector('.world') as HTMLElement, setEditing }
+}
+const last = () => idea().blocks.at(-1)!
+const paste = (data: { text?: string; files?: File[] }) => {
+  const e = new Event('paste', { bubbles: true, cancelable: true })
+  Object.assign(e, { clipboardData: { getData: (t: string) => (t === 'text/plain' ? (data.text ?? '') : ''), files: data.files ?? [] } })
+  document.dispatchEvent(e)
+  return e
+}
+
+test('double-clicking empty paper starts a memo right there', () => {
+  const { world, setEditing } = edit()
+  const n = idea().blocks.length
+  fireEvent.doubleClick(world, { clientX: 700, clientY: 520 })
+  expect(idea().blocks).toHaveLength(n + 1)
+  expect(last()).toMatchObject({ type: 'text', x: 700, y: 520, bullets: false })
+  expect(setEditing).toHaveBeenCalledWith(last().id)
+})
+
+test('double-clicking a block does not add another', () => {
+  const { world } = edit()
+  const n = idea().blocks.length
+  fireEvent.doubleClick(world.querySelector('.blk')!)
+  expect(idea().blocks).toHaveLength(n)
+})
+
+test('typing with nothing selected starts a memo', () => {
+  const { setEditing } = edit()
+  const n = idea().blocks.length
+  fireEvent.keyDown(document.body, { key: 'ㅎ' })
+  expect(idea().blocks).toHaveLength(n + 1)
+  expect(last()).toMatchObject({ type: 'text', bullets: false })
+  expect(setEditing).toHaveBeenCalledWith(last().id)
+})
+
+test('shortcuts and keys that are not text do not start a memo', () => {
+  edit()
+  const n = idea().blocks.length
+  fireEvent.keyDown(document.body, { key: 'c', ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'v', metaKey: true })
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  fireEvent.keyDown(document.body, { key: ' ' })
+  fireEvent.keyDown(document.body, { key: 'Enter' })
+  expect(idea().blocks).toHaveLength(n)
+})
+
+test('pasted text lands on the paper as a memo', () => {
+  edit()
+  const n = idea().blocks.length
+  const e = paste({ text: '붙여 넣은 글\n둘째 줄' })
+  expect(idea().blocks).toHaveLength(n + 1)
+  expect(last()).toMatchObject({ type: 'text', lines: ['붙여 넣은 글', '둘째 줄'], bullets: false })
+  expect(e.defaultPrevented).toBe(true)
+})
+
+test('a pasted address lands as a link', () => {
+  edit()
+  paste({ text: 'https://example.com/page' })
+  expect(last()).toMatchObject({ type: 'link', lines: ['https://example.com/page'] })
+})
+
+test('pasting while typing in a field is left to the field', () => {
+  edit()
+  const n = idea().blocks.length
+  const input = document.createElement('input')
+  document.body.append(input)
+  input.focus()
+  const e = paste({ text: 'x' })
+  input.remove()
+  expect(idea().blocks).toHaveLength(n)
+  expect(e.defaultPrevented).toBe(false)
+})
+
+test('nothing is pasted onto the paper in pen mode', () => {
+  draw()
+  const n = idea().blocks.length
+  paste({ text: 'x' })
+  expect(idea().blocks).toHaveLength(n)
+})

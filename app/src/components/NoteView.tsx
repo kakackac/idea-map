@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { findFreeSpot } from '../lib/layout'
 import { layoutMap } from '../lib/mindmap'
+import { clampZoom, keepPoint, pinchZoom } from '../lib/zoom'
 import type { BlockType, Idea, PenColor, Preset, Sector, Stroke } from '../model/types'
 import { useStore } from '../store/store'
 import { Canvas, type Editing } from './Canvas'
@@ -59,7 +60,70 @@ export function NoteView({ idea, sector, startEditing }: { idea: Idea; sector: S
   }, [mapOn])
 
   const z = mapOn ? mapZoom : zoom
-  const step = (d: -1 | 1) => (mapOn ? setMapZoom : setZoom)((v) => clamp(Math.round((v + d * 0.1) * 10) / 10, 0.4, 2))
+
+  // Two fingers (or Ctrl + wheel, which is also what a trackpad pinch sends) zoom around the spot they are on.
+  const live = useRef({ z, set: setZoom })
+  live.current = { z, set: mapOn ? setMapZoom : setZoom }
+  const anchor = useRef<{ wx: number; wy: number; ox: number; oy: number } | null>(null)
+  useLayoutEffect(() => {
+    const f = frame.current
+    const a = anchor.current
+    if (!f || !a) return
+    f.scrollLeft = keepPoint(a.wx, z, a.ox)
+    f.scrollTop = keepPoint(a.wy, z, a.oy)
+  }, [z])
+  useEffect(() => {
+    const f = frame.current
+    if (!f) return
+    let pinch: { d0: number; z0: number; wx: number; wy: number } | null = null
+    const read = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0], e.touches[1]]
+      const R = f.getBoundingClientRect()
+      return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), ox: (a.clientX + b.clientX) / 2 - R.left, oy: (a.clientY + b.clientY) / 2 - R.top }
+    }
+    const zoomAt = (nz: number, wx: number, wy: number, ox: number, oy: number) => {
+      anchor.current = { wx, wy, ox, oy }
+      live.current.set(nz)
+    }
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return (pinch = null)
+      const g = read(e)
+      const z0 = live.current.z
+      pinch = { d0: g.d, z0, wx: (f.scrollLeft + g.ox) / z0, wy: (f.scrollTop + g.oy) / z0 }
+    }
+    const move = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return
+      e.preventDefault()
+      const g = read(e)
+      zoomAt(pinchZoom(pinch.z0, pinch.d0, g.d), pinch.wx, pinch.wy, g.ox, g.oy)
+    }
+    const end = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = null
+    }
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      const R = f.getBoundingClientRect()
+      const [ox, oy, z0] = [e.clientX - R.left, e.clientY - R.top, live.current.z]
+      zoomAt(clampZoom(z0 * Math.exp(-e.deltaY * 0.0015)), (f.scrollLeft + ox) / z0, (f.scrollTop + oy) / z0, ox, oy)
+    }
+    f.addEventListener('touchstart', start, { passive: true })
+    f.addEventListener('touchmove', move, { passive: false })
+    f.addEventListener('touchend', end)
+    f.addEventListener('touchcancel', end)
+    f.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      f.removeEventListener('touchstart', start)
+      f.removeEventListener('touchmove', move)
+      f.removeEventListener('touchend', end)
+      f.removeEventListener('touchcancel', end)
+      f.removeEventListener('wheel', wheel)
+    }
+  }, [])
+  const step = (d: -1 | 1) => {
+    anchor.current = null
+    ;(mapOn ? setMapZoom : setZoom)((v) => clamp(Math.round((v + d * 0.1) * 10) / 10, 0.4, 2))
+  }
 
   return (
     <>
@@ -87,6 +151,7 @@ export function NoteView({ idea, sector, startEditing }: { idea: Idea; sector: S
           store().setStrokes(idea.id, last)
         }}
         onMap={(on) => {
+          anchor.current = null
           setEditing(null)
           if (on) {
             const fit = Math.floor(((frame.current?.clientWidth || 1000) / layoutMap(idea).w) * 10) / 10

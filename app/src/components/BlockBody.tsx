@@ -74,7 +74,7 @@ export function BlockBody({ block: b }: { block: Block }) {
               <path d="M14 8v10l8-5z" fill="#fff" />
             </svg>
             <span>
-              열어 보기<small>{u.hostname.replace(/^www\./, '')}</small>
+              {b.name || '열어 보기'}<small>{u.hostname.replace(/^www\./, '')}</small>
             </span>
           </a>
         ) : (
@@ -86,5 +86,5 @@ export function BlockBody({ block: b }: { block: Block }) {
   }
 
   // Memo lines carry the three markers; richToHtml escapes the text before adding their tags.
-  return <ul>{L.map((x, k) => <li key={k} dangerouslySetInnerHTML={{ __html: richToHtml(x) }} />)}</ul>
+  return <ul className={b.bullets === false ? 'plain' : undefined}>{L.map((x, k) => <li key={k} dangerouslySetInnerHTML={{ __html: richToHtml(x) }} />)}</ul>
 }
