@@ -86,7 +86,7 @@ export function Toolbar(p: Props) {
         <button type="button" aria-pressed="true" onClick={() => p.onMap(false)}><Icon d={MAP_ICON} />맵 보기 끄기</button>
         <i className="sep" />
         {zoom}
-        <span className="mtip">노트 내용으로 자동으로 그린 마인드맵이에요. 가지를 누르면 노트의 그 블록으로 가요.</span>
+        <span className="mtip">노트 내용으로 자동으로 그린 마인드맵이에요. 노트에서 연결한 블록은 파란 점선 화살표로 이어져요. 가지를 누르면 노트의 그 블록으로 가요.</span>
       </div>
     )
   }
@@ -121,11 +121,11 @@ export function Toolbar(p: Props) {
           {tools(PENS)}
           <i className="sep" />
           {tools(SHAPES)}
-          <i className="sep" />
-          <button type="button" className="ic" onClick={p.onUndo} disabled={!p.canUndo} aria-label="되돌리기" title="되돌리기"><Icon d={UNDO} /></button>
-          <button type="button" className="ic" onClick={p.onRedo} disabled={!p.canRedo} aria-label="다시 하기" title="다시 하기"><Icon d={REDO} /></button>
         </>
       )}
+      <i className="sep" />
+      <button type="button" className="ic" onClick={p.onUndo} disabled={!p.canUndo} aria-label="되돌리기" title="되돌리기 (Ctrl+Z)"><Icon d={UNDO} /></button>
+      <button type="button" className="ic" onClick={p.onRedo} disabled={!p.canRedo} aria-label="다시 하기" title="다시 하기 (Ctrl+Shift+Z)"><Icon d={REDO} /></button>
       {zoom}
       {!draw && <span className="mtip">{TIPS[p.mode]}</span>}
     </div>

@@ -41,8 +41,6 @@ interface Props {
   onPick?(idx: number[]): void
   editing: Editing
   setEditing(v: Editing): void
-  /** Called with the strokes as they were, just before ink is added or rubbed out. */
-  onInkChange(before: Stroke[]): void
   frame: RefObject<HTMLElement | null>
   /** A block to point out, when a search led here. */
   found?: number | null
@@ -52,7 +50,7 @@ const SVG = 'http://www.w3.org/2000/svg'
 const NONE: number[] = []
 
 /** The free-placement sheet: move, resize, connect and draw. One Pointer Events path for finger, pen and mouse. */
-export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, onInkChange, frame, found, eraser = 'part', picked = NONE, onPick }: Props) {
+export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, frame, found, eraser = 'part', picked = NONE, onPick }: Props) {
   const store = useStore.getState
   const world = useRef<HTMLDivElement>(null)
   const liveG = useRef<SVGGElement>(null)
@@ -262,7 +260,6 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
     if (a?.k !== 'erase') return
     const out = (eraser === 'stroke' ? eraseStrokes : eraseAt)(a.strokes, wpos(e), 11 / z)
     if (!out) return
-    if (!a.changed) onInkChange(idea.strokes)
     a.changed = true
     a.strokes = out
     setInkLocal(out)
@@ -344,12 +341,10 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
     if (!a || e.pointerId !== owner.current) return
     act.current = null
     if (a.k === 'pen') {
-      onInkChange(idea.strokes)
       store().setStrokes(idea.id, [...idea.strokes, a.s])
       drawLive(null)
     } else if (a.k === 'shape') {
       if (a.moved) {
-        onInkChange(idea.strokes)
         store().setStrokes(idea.id, [...idea.strokes, a.s])
       }
       drawLive(null)
@@ -362,7 +357,6 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
       }
     } else if (a.k === 'move') {
       if (a.strokes) {
-        onInkChange(idea.strokes)
         store().setStrokes(idea.id, a.strokes)
       }
       setInkLocal(null)

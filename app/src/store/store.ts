@@ -24,15 +24,16 @@ interface State {
   removeBlock(ideaId: number, blockId: number): void
   /** Ticks or unticks one line of a checklist memo. */
   toggleCheck(ideaId: number, blockId: number, line: number): void
-  /** The block deleted last, kept (for this visit only) so the deletion can be undone. */
-  removed: { ideaId: number; block: Block; links: Idea['links']; index: number } | null
-  restoreBlock(): void
-  forgetRemoved(): void
+  /** The note being worked on as it was before each recent change, and after each change undone (this visit only). */
+  hist: { id: number; past: Idea[]; future: Idea[] } | null
+  undo(ideaId: number): void
+  redo(ideaId: number): void
   toggleLink(ideaId: number, a: number, b: number): void
   setStrokes(ideaId: number, strokes: Stroke[]): void
   placeBlocks(ideaId: number, heights: number[], force?: boolean): void
 }
 
+const STEPS = 60
 const MANUAL: (keyof Block)[] = ['x', 'y', 'w', 'mh', 'fs']
 
 export const useStore = create<State>()((set, get) => {
@@ -42,10 +43,29 @@ export const useStore = create<State>()((set, get) => {
     const ok = save(get())
     if (get().saveFailed === ok) set({ saveFailed: !ok })
   }
-  const editIdea = (id: number, fn: (i: Idea) => Idea) => {
+  /** Changes one note. Unless `quiet`, the note as it was becomes a step that undo goes back to. */
+  const editIdea = (id: number, fn: (i: Idea) => Idea, quiet?: boolean) => {
     const ideas = get().ideas
-    if (!ideas.some((i) => i.id === id)) return
-    commit({ ideas: ideas.map((i) => (i.id === id ? fn(i) : i)) })
+    const was = ideas.find((i) => i.id === id)
+    if (!was) return
+    const now = fn(was)
+    if (now === was) return
+    if (!quiet) {
+      const h = get().hist
+      set({ hist: { id, past: [...(h?.id === id ? h.past : []).slice(-(STEPS - 1)), was], future: [] } })
+    }
+    commit({ ideas: ideas.map((i) => (i === was ? now : i)) })
+  }
+  /** Swaps the note for the nearest step in one direction and keeps what it was for the way back. */
+  const step = (id: number, from: 'past' | 'future') => {
+    const h = get().hist
+    const ideas = get().ideas
+    const now = ideas.find((i) => i.id === id)
+    const to = h?.id === id ? h[from].at(-1) : undefined
+    if (!h || !now || !to) return
+    const other = from === 'past' ? 'future' : 'past'
+    set({ hist: { ...h, [from]: h[from].slice(0, -1), [other]: [...h[other], now] } })
+    commit({ ideas: ideas.map((i) => (i === now ? to : i)) })
   }
   /** A maker of block ids unused anywhere in the notes (and not handed out twice by the same maker). */
   const nextBlockId = () => {
@@ -100,7 +120,7 @@ export const useStore = create<State>()((set, get) => {
       return id
     },
     renameIdea(id, title) {
-      editIdea(id, (i) => ({ ...i, t: title }))
+      editIdea(id, (i) => (i.t === title ? i : { ...i, t: title }))
     },
     removeIdea(id) {
       commit({ ideas: get().ideas.filter((i) => i.id !== id) })
@@ -126,48 +146,32 @@ export const useStore = create<State>()((set, get) => {
     },
     updateBlock(ideaId, blockId, patch) {
       const manual = MANUAL.some((k) => k in patch)
-      editIdea(ideaId, (i) => ({
-        ...i,
-        auto: manual ? false : i.auto,
-        blocks: i.blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)),
-      }))
-    },
-    toggleCheck(ideaId, blockId, line) {
-      editIdea(ideaId, (i) => ({
-        ...i,
-        blocks: i.blocks.map((b) =>
-          b.id === blockId && line >= 0 && line < b.lines.length ? { ...b, checks: b.lines.map((_, k) => (k === line ? !b.checks?.[k] : !!b.checks?.[k])) } : b,
-        ),
-      }))
-    },
-    removed: null,
-    restoreBlock() {
-      const r = get().removed
-      if (!r) return
-      set({ removed: null })
-      editIdea(r.ideaId, (i) =>
-        i.blocks.some((b) => b.id === r.block.id)
-          ? i
-          : {
-              ...i,
-              blocks: [...i.blocks.slice(0, r.index), r.block, ...i.blocks.slice(r.index)],
-              // Arrows to blocks deleted since then stay gone.
-              links: [...i.links, ...r.links.filter((l) => [l.a, l.b].every((id) => id === r.block.id || i.blocks.some((b) => b.id === id)))],
-            },
+      editIdea(ideaId, (i) =>
+        i.blocks.some((b) => b.id === blockId)
+          ? { ...i, auto: manual ? false : i.auto, blocks: i.blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)) }
+          : i,
       )
     },
-    forgetRemoved() {
-      if (get().removed) set({ removed: null })
+    toggleCheck(ideaId, blockId, line) {
+      editIdea(ideaId, (i) => {
+        const b = i.blocks.find((x) => x.id === blockId)
+        if (!b || line < 0 || line >= b.lines.length) return i
+        return { ...i, blocks: i.blocks.map((x) => (x === b ? { ...b, checks: b.lines.map((_, k) => (k === line ? !b.checks?.[k] : !!b.checks?.[k])) } : x)) }
+      })
+    },
+    hist: null,
+    undo(ideaId) {
+      step(ideaId, 'past')
+    },
+    redo(ideaId) {
+      step(ideaId, 'future')
     },
     removeBlock(ideaId, blockId) {
-      const idea = get().ideas.find((i) => i.id === ideaId)
-      const index = idea?.blocks.findIndex((b) => b.id === blockId) ?? -1
-      if (idea && index >= 0) set({ removed: { ideaId, block: idea.blocks[index], links: idea.links.filter((l) => l.a === blockId || l.b === blockId), index } })
-      editIdea(ideaId, (i) => ({
-        ...i,
-        blocks: i.blocks.filter((b) => b.id !== blockId),
-        links: i.links.filter((l) => l.a !== blockId && l.b !== blockId),
-      }))
+      editIdea(ideaId, (i) =>
+        i.blocks.some((b) => b.id === blockId)
+          ? { ...i, blocks: i.blocks.filter((b) => b.id !== blockId), links: i.links.filter((l) => l.a !== blockId && l.b !== blockId) }
+          : i,
+      )
     },
     toggleLink(ideaId, a, b) {
       if (a === b) return
@@ -185,10 +189,15 @@ export const useStore = create<State>()((set, get) => {
       const lay = force || idea.blocks.some((b) => b.x == null || b.y == null)
       if (!lay && idea.blocks.every((b, k) => !heights[k] || b.h === heights[k])) return
       const at = lay ? masonry(idea.blocks, heights) : null
-      editIdea(ideaId, (i) => ({
-        ...i,
-        blocks: i.blocks.map((b, k) => ({ ...b, h: heights[k] || b.h, ...(at ? at[k] : {}) })),
-      }))
+      // Measuring is the app's doing, not the person's: it is not a step to undo.
+      editIdea(
+        ideaId,
+        (i) => ({
+          ...i,
+          blocks: i.blocks.map((b, k) => ({ ...b, h: heights[k] || b.h, ...(at ? at[k] : {}) })),
+        }),
+        true,
+      )
     },
   }
 })
@@ -204,7 +213,8 @@ if (typeof window !== 'undefined') {
     if (!data) return
     otherTab.applying = true
     try {
-      useStore.setState(data)
+      // Steps kept here could undo what the other tab did.
+      useStore.setState({ ...data, hist: null })
     } finally {
       otherTab.applying = false
     }

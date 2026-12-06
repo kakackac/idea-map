@@ -4,7 +4,7 @@ import { useStore } from './store'
 
 const st = () => useStore.getState()
 beforeEach(() => {
-  useStore.setState({ ...sampleData(), saveFailed: false })
+  useStore.setState({ ...sampleData(), saveFailed: false, hist: null })
 })
 const game = () => st().ideas.find((i) => i.id === 1)!
 
@@ -120,27 +120,64 @@ test('new ideas and blocks get ids that will not collide with another device', (
   expect(st().ideas.find((i) => i.id === idea)!.blocks.every((b) => b.id > 1e12)).toBe(true)
 })
 
-test('a removed block can be put back, with its place and its arrows', () => {
-  useStore.setState({ ...sampleData(), removed: null })
-  const before = structuredClone(useStore.getState().ideas.find((i) => i.id === 1)!)
-  useStore.getState().removeBlock(1, 101)
-  expect(useStore.getState().ideas.find((i) => i.id === 1)!.blocks.some((b) => b.id === 101)).toBe(false)
-  expect(useStore.getState().removed).toMatchObject({ ideaId: 1, block: { id: 101 } })
-  useStore.getState().restoreBlock()
-  const after = useStore.getState().ideas.find((i) => i.id === 1)!
-  expect(after.blocks.map((b) => b.id)).toEqual(before.blocks.map((b) => b.id))
-  expect(after.links).toEqual(expect.arrayContaining(before.links))
-  expect(after.links).toHaveLength(before.links.length)
-  expect(useStore.getState().removed).toBeNull()
+test('deleting a block can be undone, with its place and its arrows, and redone', () => {
+  const before = structuredClone(game())
+  st().removeBlock(1, 101)
+  expect(game().blocks.some((b) => b.id === 101)).toBe(false)
+  st().undo(1)
+  expect(game().blocks.map((b) => b.id)).toEqual(before.blocks.map((b) => b.id))
+  expect(game().links).toEqual(before.links)
+  st().redo(1)
+  expect(game().blocks.some((b) => b.id === 101)).toBe(false)
 })
 
-test('putting back does nothing when the note itself is gone', () => {
-  useStore.setState({ ...sampleData(), removed: null })
-  useStore.getState().removeBlock(1, 101)
-  useStore.getState().removeIdea(1)
-  useStore.getState().restoreBlock()
-  expect(useStore.getState().ideas.some((i) => i.id === 1)).toBe(false)
-  expect(useStore.getState().removed).toBeNull()
+test('undo goes back one change at a time, across blocks, arrows, ink and the title', () => {
+  const t0 = game().t
+  st().renameIdea(1, '새 제목')
+  st().setStrokes(1, [{ p: [[0, 0], [5, 5]], c: 'ink', s: 2 }])
+  st().toggleLink(1, 101, 103)
+  const links = game().links.length
+  st().undo(1)
+  expect(game().links).toHaveLength(links - 1)
+  expect(game().strokes).toHaveLength(1)
+  st().undo(1)
+  expect(game().strokes).toHaveLength(0)
+  st().undo(1)
+  expect(game().t).toBe(t0)
+  expect(st().hist?.past).toHaveLength(0)
+  st().undo(1)
+  expect(game().t).toBe(t0)
+})
+
+test('a new change after undoing drops what could have been redone', () => {
+  st().renameIdea(1, 'A')
+  st().undo(1)
+  st().renameIdea(1, 'B')
+  expect(st().hist?.future).toHaveLength(0)
+  st().redo(1)
+  expect(game().t).toBe('B')
+})
+
+test('measuring block heights is not a step to undo', () => {
+  st().renameIdea(1, 'A')
+  st().placeBlocks(1, game().blocks.map(() => 77))
+  expect(st().hist?.past).toHaveLength(1)
+  st().undo(1)
+  expect(game().t).not.toBe('A')
+})
+
+test('history belongs to one note at a time and does not survive a change of note', () => {
+  st().renameIdea(1, 'A')
+  st().renameIdea(2, 'B')
+  expect(st().hist).toMatchObject({ id: 2 })
+  st().undo(1)
+  expect(game().t).toBe('A')
+})
+
+test('a change that changes nothing is not a step', () => {
+  st().updateBlock(1, 999999, { title: 'x' })
+  st().toggleCheck(1, 101, 99)
+  expect(st().hist?.past ?? []).toHaveLength(0)
 })
 
 test('a checklist line can be ticked and unticked', () => {

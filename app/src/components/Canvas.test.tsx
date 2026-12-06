@@ -5,14 +5,14 @@ import { useStore } from '../store/store'
 import { Canvas } from './Canvas'
 
 beforeEach(() => {
-  useStore.setState({ ...sampleData(), saveFailed: false })
+  useStore.setState({ ...sampleData(), saveFailed: false, hist: null })
 })
 const idea = () => useStore.getState().ideas[0]
 
 function draw() {
   const d = sampleData()
   const utils = render(
-    <Canvas idea={idea()} sector={d.sectors[2]} mode="pen" zoom={1} pen={{ c: 'ink', s: 2.6 }} editing={null} setEditing={() => {}} onInkChange={() => {}} frame={createRef()} />,
+    <Canvas idea={idea()} sector={d.sectors[2]} mode="pen" zoom={1} pen={{ c: 'ink', s: 2.6 }} editing={null} setEditing={() => {}} frame={createRef()} />,
   )
   return utils.container.querySelector('.world') as HTMLElement
 }
@@ -44,7 +44,7 @@ function edit() {
   const d = sampleData()
   const setEditing = vi.fn()
   const utils = render(
-    <Canvas idea={idea()} sector={d.sectors[2]} mode="edit" zoom={1} pen={{ c: 'ink', s: 2.6 }} editing={null} setEditing={setEditing} onInkChange={() => {}} frame={createRef()} />,
+    <Canvas idea={idea()} sector={d.sectors[2]} mode="edit" zoom={1} pen={{ c: 'ink', s: 2.6 }} editing={null} setEditing={setEditing} frame={createRef()} />,
   )
   return { world: utils.container.querySelector('.world') as HTMLElement, setEditing }
 }
@@ -164,7 +164,7 @@ test('a memo typed straight onto the paper starts without a title', () => {
 function tool(mode: Parameters<typeof Canvas>[0]['mode'], extra: Partial<Parameters<typeof Canvas>[0]> = {}) {
   const d = sampleData()
   const utils = render(
-    <Canvas idea={idea()} sector={d.sectors[2]} mode={mode} zoom={1} pen={{ c: '#facc15', s: 16 }} editing={null} setEditing={() => {}} onInkChange={() => {}} frame={createRef()} {...extra} />,
+    <Canvas idea={idea()} sector={d.sectors[2]} mode={mode} zoom={1} pen={{ c: '#facc15', s: 16 }} editing={null} setEditing={() => {}} frame={createRef()} {...extra} />,
   )
   return utils.container.querySelector('.world') as HTMLElement
 }
@@ -218,11 +218,10 @@ test('a tap with the lasso picks the stroke under it, and a tap on empty paper l
 
 test('picked strokes are boxed, and dragging inside the box moves them', () => {
   seed([{ p: [[40, 40], [60, 60]], c: 'ink', s: 2 }, { p: [[400, 400], [460, 460]], c: 'ink', s: 2 }])
-  const before = vi.fn()
-  const world = tool('lasso', { picked: [0], onPick: () => {}, onInkChange: before })
+  const world = tool('lasso', { picked: [0], onPick: () => {} })
   expect(world.querySelector('.ink .picked')).not.toBeNull()
   stroke(world, [[50, 50], [70, 80]])
   expect(idea().strokes[0].p).toEqual([[60, 70], [80, 90]])
   expect(idea().strokes[1].p).toEqual([[400, 400], [460, 460]])
-  expect(before).toHaveBeenCalledTimes(1)
+  expect(useStore.getState().hist?.past).toHaveLength(2)
 })

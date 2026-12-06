@@ -28,22 +28,12 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
   const [eraser, setEraser] = useState<Eraser>('part')
   const [picked, setPicked] = useState<number[]>([])
   const lastDraw = useRef<Mode>('pen')
-  const [undo, setUndo] = useState<Stroke[][]>([])
-  const [redo, setRedo] = useState<Stroke[][]>([])
   const penKey: PenKind = mode === 'pencil' || mode === 'hl' ? mode : 'pen'
   const pen = pens[penKey]
   const [pick, setPick] = useState<'table' | 'chart' | null>(null)
   const [reveal, setReveal] = useState(false)
 
-  const pushUndo = (before: Stroke[]) => {
-    setUndo((u) => [...u.slice(-39), before])
-    setRedo([])
-  }
-  /** Changes the ink in a way that can be undone. */
-  const ink = (next: Stroke[]) => {
-    pushUndo(idea.strokes)
-    store().setStrokes(idea.id, next)
-  }
+  const ink = (next: Stroke[]) => store().setStrokes(idea.id, next)
   const choose = (m: Mode) => {
     setEditing(null)
     setMode(m)
@@ -73,14 +63,36 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
     if (found == null) return
     frame.current?.querySelector(`.blk[data-b="${found}"]`)?.scrollIntoView?.({ block: 'center', inline: 'center' })
   }, [found])
-  const removed = useStore((x) => x.removed)
-  const undoable = removed?.ideaId === idea.id ? removed : null
-  // The offer to put a deleted block back goes away by itself.
+  const hist = useStore((x) => (x.hist?.id === idea.id ? x.hist : null))
+  const canUndo = !!hist?.past.length
+  const canRedo = !!hist?.future.length
+  const undo = () => {
+    setEditing(null)
+    setPicked([])
+    store().undo(idea.id)
+  }
+  const redo = () => {
+    setEditing(null)
+    setPicked([])
+    store().redo(idea.id)
+  }
+  // Ctrl/⌘ + Z goes back, with Shift (or Ctrl + Y) forward. In a text field those keys keep undoing the typing.
+  const keys = useRef({ undo, redo })
+  keys.current = { undo, redo }
   useEffect(() => {
-    if (!removed) return
-    const t = setTimeout(() => store().forgetRemoved(), 10_000)
-    return () => clearTimeout(t)
-  }, [removed, store])
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return
+      const k = e.key.toLowerCase()
+      if (k !== 'z' && k !== 'y') return
+      const a = document.activeElement
+      if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement || (a instanceof HTMLElement && a.isContentEditable) || document.querySelector('[role=dialog]')) return
+      e.preventDefault()
+      if (k === 'y' || e.shiftKey) keys.current.redo()
+      else keys.current.undo()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
   useEffect(() => {
     const f = frame.current
     // The map grows out from its middle, so that is where it opens; a note opens at its top-left.
@@ -162,18 +174,12 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
         pen={pen}
         eraser={eraser}
         picked={held.length}
-        canUndo={undo.length > 0}
-        canRedo={redo.length > 0}
+        canUndo={canUndo}
+        canRedo={canRedo}
         onTab={(t) => choose(t === 'draw' ? lastDraw.current : 'edit')}
         onEraser={setEraser}
-        onRedo={() => {
-          const next = redo.at(-1)
-          if (!next) return
-          setRedo(redo.slice(0, -1))
-          setUndo((u) => [...u, idea.strokes])
-          setPicked([])
-          store().setStrokes(idea.id, next)
-        }}
+        onUndo={undo}
+        onRedo={redo}
         onPickedDelete={() => {
           ink(idea.strokes.filter((_, k) => !held.includes(k)))
           setPicked([])
@@ -193,14 +199,6 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
         onClear={() => {
           if (idea.strokes.length) ink([])
         }}
-        onUndo={() => {
-          const last = undo.at(-1)
-          if (!last) return
-          setUndo(undo.slice(0, -1))
-          setRedo((r) => [...r, idea.strokes])
-          setPicked([])
-          store().setStrokes(idea.id, last)
-        }}
         onMap={(on) => {
           anchor.current = null
           setEditing(null)
@@ -215,12 +213,6 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
         onZoom={step}
         exportMenu={<ExportMenu idea={idea} sector={sector} />}
       />
-      {undoable && (
-        <p className="undo" role="status">
-          블록을 지웠어요.
-          <button type="button" onClick={() => store().restoreBlock()}>되돌리기</button>
-        </p>
-      )}
       <main className="sheet" ref={frame} data-mode={mode} data-draw={isDraw(mode) || undefined}>
         {mapOn ? (
           <MindMap
@@ -234,7 +226,7 @@ export function NoteView({ idea, sector, startEditing, found }: { idea: Idea; se
             }}
           />
         ) : (
-          <Canvas idea={idea} sector={sector} mode={mode} zoom={zoom} pen={pen} editing={editing} setEditing={setEditing} onInkChange={pushUndo} frame={frame} found={found ?? null} eraser={eraser} picked={held} onPick={setPicked} />
+          <Canvas idea={idea} sector={sector} mode={mode} zoom={zoom} pen={pen} editing={editing} setEditing={setEditing} frame={frame} found={found ?? null} eraser={eraser} picked={held} onPick={setPicked} />
         )}
       </main>
       {pick && (

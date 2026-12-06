@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AppRoutes } from '../App'
@@ -6,7 +6,7 @@ import { sampleData } from '../model/sample'
 import { useStore } from '../store/store'
 
 beforeEach(() => {
-  useStore.setState({ ...sampleData(), saveFailed: false })
+  useStore.setState({ ...sampleData(), saveFailed: false, hist: null })
 })
 
 const open = (path: string) =>
@@ -95,19 +95,38 @@ test('a notice says when stored notes could not be read and were set aside', () 
   useStore.setState({ setAside: false })
 })
 
-test('deleting a block offers to put it back', async () => {
+test('a deleted block comes back with undo and goes again with redo; no notice pops up', async () => {
   const user = userEvent.setup()
-  useStore.setState({ removed: null })
   const { container } = open('/app/dev/1')
   const count = () => container.querySelectorAll('.sheet .world > .blk').length
   const n = count()
+  expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
   await user.dblClick(container.querySelector('.sheet .world > .blk h3')!)
   await user.click(await screen.findByRole('button', { name: '삭제' }))
   expect(count()).toBe(n - 1)
-  expect(screen.getByRole('status')).toHaveTextContent('블록을 지웠어요')
+  expect(screen.queryByRole('status')).toBeNull()
   await user.click(screen.getByRole('button', { name: '되돌리기' }))
   expect(count()).toBe(n)
-  expect(screen.queryByText('블록을 지웠어요')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '다시 하기' }))
+  expect(count()).toBe(n - 1)
+})
+
+test('Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes, but not while typing in a field', async () => {
+  const user = userEvent.setup()
+  open('/app/dev/1')
+  const title = () => useStore.getState().ideas.find((i) => i.id === 1)!.t
+  const t0 = title()
+  act(() => useStore.getState().renameIdea(1, '바꾼 제목'))
+  await user.keyboard('{Control>}z{/Control}')
+  expect(title()).toBe(t0)
+  await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}')
+  expect(title()).toBe('바꾼 제목')
+  await user.keyboard('{Control>}z{/Control}')
+  await user.keyboard('{Control>}y{/Control}')
+  expect(title()).toBe('바꾼 제목')
+  await user.click(screen.getByRole('button', { name: '검색' }))
+  await user.keyboard('{Control>}z{/Control}')
+  expect(title()).toBe('바꾼 제목')
 })
 
 test('search finds a line in another sector and opens that note at the block', async () => {

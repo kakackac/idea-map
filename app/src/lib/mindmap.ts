@@ -46,6 +46,8 @@ export interface MapLayout {
   branches: MapBranch[]
   leaves: MapLeaf[]
   paths: { d: string; width: number }[]
+  /** The connections drawn between blocks on the note: a curve from a to b and an arrowhead at b. */
+  links: { a: number; b: number; d: string; head: string }[]
 }
 
 const ROW = 30
@@ -76,6 +78,7 @@ export function layoutMap(idea: Idea): MapLayout {
     branches: [],
     leaves: [],
     paths: [],
+    links: [],
   }
   for (const [list, d] of sides) {
     let y = cy - hs(list) / 2
@@ -99,6 +102,21 @@ export function layoutMap(idea: Idea): MapLayout {
       })
       y += h
     }
+  }
+  // Connections run between the inner edges of the two branches, bowing towards the middle where there is room.
+  const at = new Map(out.branches.map((b) => [b.id, b]))
+  for (const l of idea.links) {
+    const [a, b] = [at.get(l.a), at.get(l.b)]
+    if (!a || !b) continue
+    const edge = (n: MapBranch) => (n.side > 0 ? n.x : n.x + n.w)
+    const [ax, ay, bx, by] = [edge(a), a.y + 24, edge(b), b.y + 24]
+    const bow = a.side === b.side ? Math.min(GAP1 - 10, 26 + Math.abs(by - ay) * 0.15) : cw / 2 + GAP1
+    out.links.push({
+      a: l.a,
+      b: l.b,
+      d: `M${ax} ${ay}C${ax - a.side * bow} ${ay} ${bx - b.side * bow} ${by} ${bx} ${by}`,
+      head: `M${bx - b.side * 9} ${by - 6}L${bx} ${by}L${bx - b.side * 9} ${by + 6}`,
+    })
   }
   return out
 }

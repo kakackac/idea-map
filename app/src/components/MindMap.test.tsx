@@ -12,3 +12,10 @@ test('there is a branch per block and picking one reports its id', async () => {
   expect(onPick).toHaveBeenCalledWith(idea.blocks.find((b) => b.title === '구현')!.id)
   expect(screen.getByText('중력을 돌리는 퍼즐 게임')).toBeInTheDocument()
 })
+
+test('connections between blocks are drawn on the map', () => {
+  const idea = sampleData().ideas[0]
+  const { container } = render(<MindMap idea={idea} color="#3d7bff" zoom={1} onPick={() => {}} />)
+  expect(idea.links.length).toBeGreaterThan(0)
+  expect(container.querySelectorAll('path.mlk')).toHaveLength(idea.links.length)
+})

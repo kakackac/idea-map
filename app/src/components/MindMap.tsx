@@ -14,6 +14,14 @@ export function MindMap({ idea, color, zoom, onPick }: { idea: Idea; color: stri
               <path key={k} d={p.d} strokeWidth={p.width} />
             ))}
           </g>
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round" style={{ stroke: 'var(--accent)' }}>
+            {m.links.map((l) => (
+              <g key={l.a + '-' + l.b}>
+                <path className="mlk" d={l.d} strokeWidth={2} strokeDasharray="6 5" />
+                <path d={l.head} strokeWidth={2} />
+              </g>
+            ))}
+          </g>
         </svg>
         <div className="mc" style={{ left: m.centre.x, top: m.centre.y, width: m.centre.w, borderColor: color }}>{m.centre.text}</div>
         {m.branches.map((b) => (

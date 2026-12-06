@@ -63,3 +63,25 @@ test('a block without a title is named after its first line on the map', () => {
   const idea: Idea = { ...d.ideas[0], blocks: [{ ...makeBlock(1, 'text', '', ['==첫 줄==', '둘째']) }, makeBlock(2, 'image', '', [])] }
   expect(layoutMap(idea).branches.map((b) => b.text)).toEqual(['첫 줄', '사진'])
 })
+
+test('blocks connected on the note are joined on the map too, arrow at the far end', () => {
+  const i = idea(4)
+  i.links = [{ a: 1, b: 2 }, { a: 2, b: 4 }, { a: 1, b: 99 }]
+  const m = layoutMap(i)
+  expect(m.links.map((l) => [l.a, l.b])).toEqual([[1, 2], [2, 4]])
+  const at = (id: number) => m.branches.find((b) => b.id === id)!
+  for (const l of m.links) {
+    // Each one runs from the inner edge of one branch to the inner edge of the other.
+    const [a, b] = [at(l.a), at(l.b)]
+    const nums = l.d.match(/-?[\d.]+/g)!.map(Number)
+    expect(nums[0]).toBe(a.side > 0 ? a.x : a.x + a.w)
+    expect(nums[nums.length - 2]).toBe(b.side > 0 ? b.x : b.x + b.w)
+    expect(l.head).toMatch(/^M/)
+  }
+  // The tree itself is unchanged.
+  expect(m.paths).toHaveLength(m.branches.length + m.leaves.length)
+})
+
+test('a note without connections has none on the map', () => {
+  expect(layoutMap(idea(3)).links).toEqual([])
+})
