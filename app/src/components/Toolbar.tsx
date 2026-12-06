@@ -89,7 +89,7 @@ export function Toolbar(p: Props) {
         <button type="button" aria-pressed="true" onClick={() => p.onMap(false)}><Icon d={MAP_ICON} />맵 보기 끄기</button>
         <i className="sep" />
         <Zoom zoom={p.zoom} onZoom={p.onZoom} />
-        <span className="mtip">노트 내용으로 자동으로 그린 마인드맵이에요. 노트에서 연결한 블록은 파란 점선 화살표로 이어져요. 가지를 누르면 노트의 그 블록으로 가요.</span>
+        <span className="mtip">노트 내용으로 자동으로 그린 마인드맵이에요. 노트에서 연결한 블록은 그 블록의 하위 항목으로 달려요. 가지를 누르면 노트의 그 블록으로 가요.</span>
       </div>
     )
   }

@@ -28,7 +28,7 @@ export function MindMap({ idea, color, zoom, onPick }: { idea: Idea; color: stri
           <button
             key={b.id}
             type="button"
-            className="mb"
+            className={'mb' + (b.depth > 0 ? ' sub' : '')}
             onClick={() => onPick(b.id)}
             style={{ left: b.x, top: b.y, width: b.w, ['--hl' as string]: `var(--${b.c})` } as CSSProperties}
           >
