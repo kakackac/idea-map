@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { newId } from '../lib/id'
 import { masonry } from '../lib/layout'
-import { blocksFromNoteTemplate } from '../model/noteTemplates'
+import { noteFromTemplate } from '../model/noteTemplates'
 import { COLORS, SECTOR_COLORS, TYPES, blocksFromTemplate, makeBlock } from '../model/templates'
 import type { Block, BlockType, Idea, PaperPattern, PaperTint, Sector, Stroke, TemplateKey } from '../model/types'
 import { KEY, load, parseStored, save } from './persist'
@@ -132,7 +132,8 @@ export const useStore = create<State>()((set, get) => {
       const { sectors, ideas } = get()
       const sector = sectors.find((s) => s.k === sectorKey) ?? sectors[0]
       const id = newId((n) => ideas.some((i) => i.id === n))
-      const idea: Idea = { id, s: sector.k, t: title, blocks: (template && blocksFromNoteTemplate(template, nextBlockId())) || blocksFromTemplate(sector.tpl, nextBlockId()), links: [], strokes: [] }
+      const made = (template && noteFromTemplate(template, nextBlockId())) || { blocks: blocksFromTemplate(sector.tpl, nextBlockId()), links: [] }
+      const idea: Idea = { id, s: sector.k, t: title, ...made, strokes: [] }
       commit({ ideas: [...ideas, idea] })
       return id
     },

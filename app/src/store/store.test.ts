@@ -210,3 +210,8 @@ test('a note keeps its own paper pattern and colour, and going back to the usual
   expect('bg' in game()).toBe(false)
   expect('paper' in game()).toBe(false)
 })
+
+test('a note made from a template that connects its blocks starts with those arrows', () => {
+  const id = st().addIdea('biz', '새 사업', 'biz-lean')
+  expect(st().ideas.find((i) => i.id === id)!.links.length).toBeGreaterThan(0)
+})

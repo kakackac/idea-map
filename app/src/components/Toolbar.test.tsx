@@ -1,13 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Toolbar, Zoom } from './Toolbar'
+import { Toolbar } from './Toolbar'
 
 type Props = Parameters<typeof Toolbar>[0]
 const show = (over: Partial<Props> = {}) => {
   const p: Props = {
-    mode: 'edit', mapOn: false, pen: { c: 'ink', s: 2.6 }, eraser: 'part', picked: 0, canUndo: false, canRedo: false,
+    mode: 'edit', mapOn: false, zoom: 0.8, pen: { c: 'ink', s: 2.6 }, eraser: 'part', picked: 0, canUndo: false, canRedo: false,
     onDraw: vi.fn(), onAdd: vi.fn(), onMode: vi.fn(), onPen: vi.fn(), onEraser: vi.fn(), onClear: vi.fn(), onUndo: vi.fn(), onRedo: vi.fn(),
-    onPickedDelete: vi.fn(), onPickedCopy: vi.fn(), onMap: vi.fn(), exportMenu: null, ...over,
+    onPickedDelete: vi.fn(), onPickedCopy: vi.fn(), onMap: vi.fn(), onZoom: vi.fn(), exportMenu: null, ...over,
   }
   render(<Toolbar {...p} />)
   return p
@@ -88,11 +88,16 @@ test('undo and redo follow what there is to undo and redo', () => {
   expect(screen.getByRole('button', { name: '다시 하기' })).toBeDisabled()
 })
 
-test('the zoom control shows the size and steps it both ways', async () => {
-  const onZoom = vi.fn()
-  render(<Zoom zoom={0.8} onZoom={onZoom} />)
-  expect(screen.getByText('80%')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: '확대' }))
-  await userEvent.click(screen.getByRole('button', { name: '축소' }))
-  expect(onZoom.mock.calls).toEqual([[1], [-1]])
+test('the bar holds the zoom: the size, and a step either way; also while the map is shown', async () => {
+  const p = show()
+  const bar = screen.getByRole('toolbar', { name: '도구' })
+  expect(within(bar).getByText('80%')).toBeInTheDocument()
+  await userEvent.click(within(bar).getByRole('button', { name: '확대' }))
+  await userEvent.click(within(bar).getByRole('button', { name: '축소' }))
+  expect((p.onZoom as ReturnType<typeof vi.fn>).mock.calls).toEqual([[1], [-1]])
+})
+
+test('the map view keeps the zoom in its bar', () => {
+  show({ mapOn: true })
+  expect(within(screen.getByRole('toolbar', { name: '도구' })).getByRole('button', { name: '확대' })).toBeInTheDocument()
 })

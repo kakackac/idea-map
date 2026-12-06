@@ -47,6 +47,7 @@ const REDO = 'M15 7l5 5-5 5M20 12H10a5 5 0 0 0 0 10h2'
 interface Props {
   mode: Mode
   mapOn: boolean
+  zoom: number
   /** Colour and width of the pen in hand. */
   pen: { c: string; s: number }
   eraser: Eraser
@@ -66,11 +67,12 @@ interface Props {
   onPickedDelete(): void
   onPickedCopy(): void
   onMap(on: boolean): void
+  onZoom(dir: -1 | 1): void
   exportMenu: ReactNode
 }
 
-/** How big the paper is shown, and a step either way. It sits in the corner of the sheet. */
-export function Zoom({ zoom, onZoom }: { zoom: number; onZoom(dir: -1 | 1): void }) {
+/** How big the paper is shown, and a step either way. */
+function Zoom({ zoom, onZoom }: { zoom: number; onZoom(dir: -1 | 1): void }) {
   return (
     <span className="zoom" role="group" aria-label="크기">
       <button type="button" onClick={() => onZoom(-1)} aria-label="축소">−</button>
@@ -85,6 +87,8 @@ export function Toolbar(p: Props) {
     return (
       <div className="tools" role="toolbar" aria-label="도구">
         <button type="button" aria-pressed="true" onClick={() => p.onMap(false)}><Icon d={MAP_ICON} />맵 보기 끄기</button>
+        <i className="sep" />
+        <Zoom zoom={p.zoom} onZoom={p.onZoom} />
         <span className="mtip">노트 내용으로 자동으로 그린 마인드맵이에요. 노트에서 연결한 블록은 파란 점선 화살표로 이어져요. 가지를 누르면 노트의 그 블록으로 가요.</span>
       </div>
     )
@@ -112,6 +116,7 @@ export function Toolbar(p: Props) {
       <i className="sep" />
       <button type="button" className="ic" onClick={p.onUndo} disabled={!p.canUndo} aria-label="되돌리기" title="되돌리기 (Ctrl+Z)"><Icon d={UNDO} /></button>
       <button type="button" className="ic" onClick={p.onRedo} disabled={!p.canRedo} aria-label="다시 하기" title="다시 하기 (Ctrl+Shift+Z)"><Icon d={REDO} /></button>
+      <Zoom zoom={p.zoom} onZoom={p.onZoom} />
       {!draw && <span className="mtip">{TIPS[p.mode]}</span>}
     </div>
   )

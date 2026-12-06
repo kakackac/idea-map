@@ -11,7 +11,6 @@ import { SectorDialog } from '../components/SectorDialog'
 import { SearchDialog } from '../components/SearchDialog'
 import { TemplateDialog } from '../components/TemplateDialog'
 import { SectorNav } from '../components/SectorNav'
-import { NAME, TAGLINE } from '../model/brand'
 import { useStore } from '../store/store'
 import { useSession } from '../sync/session'
 
@@ -35,7 +34,6 @@ export function AppPage() {
   const [newIdea, setNewIdea] = useState(false)
   const [templates, setTemplates] = useState(false)
   const [noteSet, setNoteSet] = useState<number | null>(null)
-  const [armed, setArmed] = useState(false)
   const [startEdit, setStartEdit] = useState<{ idea: number; block: number } | null>(null)
   const [searching, setSearching] = useState(false)
   const [found, setFound] = useState<{ idea: number; block: number | null } | null>(null)
@@ -58,12 +56,6 @@ export function AppPage() {
     return () => clearTimeout(t)
   }, [found])
 
-  useEffect(() => {
-    if (!armed) return
-    const t = setTimeout(() => setArmed(false), 3000)
-    return () => clearTimeout(t)
-  }, [armed])
-  useEffect(() => setArmed(false), [idea?.id])
 
   /** Makes a note in this sector and opens it with its first memo ready to type in. */
   const create = (title: string, template?: string) => {
@@ -77,8 +69,7 @@ export function AppPage() {
   return (
     <div className="wrap">
       <div className="top">
-        <h1><Link to="/">{NAME}</Link></h1>
-        <span className="sub">{TAGLINE}</span>
+        <Link className="home" to="/" aria-label="처음 화면" title="처음 화면"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="34" height="34" /></Link>
         <SectorNav sectors={sectors} ideas={ideas} current={sector.k} onPick={(k) => go(k)} onNew={() => setSecDlg('new')} onEdit={() => setSecDlg('edit')} />
         <button type="button" className="find" onClick={() => setSearching(true)} title="검색 (Ctrl+K)">
           <Icon d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20" />
@@ -102,22 +93,6 @@ export function AppPage() {
         <span>
           {idea ? '' : '노트를 누르면 열려요. '}
           {signedIn ? '노트는 이 기기와 계정에 저장돼요.' : '베타 버전이라 노트는 이 기기의 이 브라우저에만 저장돼요.'}
-        </span>
-        <span>
-          {idea ? (
-            <button
-              type="button"
-              onClick={() => {
-                if (!armed) return setArmed(true)
-                store().removeIdea(idea.id)
-                go(sector.k)
-              }}
-            >
-              {armed ? '한 번 더 누르면 삭제' : '이 아이디어 삭제'}
-            </button>
-          ) : (
-            <button type="button" onClick={() => setSecDlg('edit')}>이 섹터 편집</button>
-          )}
         </span>
         <nav aria-label="안내">
           <Link to="/privacy">개인정보처리방침</Link>
@@ -167,7 +142,19 @@ export function AppPage() {
           }}
         />
       )}
-      {noteSet !== null && <NoteSettingsDialog ideaId={noteSet} onClose={() => setNoteSet(null)} />}
+      {noteSet !== null && (
+        <NoteSettingsDialog
+          ideaId={noteSet}
+          onClose={() => setNoteSet(null)}
+          onDelete={() => {
+            const id = noteSet
+            setNoteSet(null)
+            store().removeIdea(id)
+            // Only the note on screen needs somewhere else to go.
+            if (idea?.id === id) go(sector.k)
+          }}
+        />
+      )}
       {templates && (
         <TemplateDialog
           sector={sector}
