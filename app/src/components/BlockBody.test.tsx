@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { makeBlock } from '../model/templates'
 import { BlockBody } from './BlockBody'
 
@@ -73,4 +73,30 @@ test('a link whose title is known shows the title', () => {
   render(<BlockBody block={{ ...makeBlock(1, 'link', 't', ['https://youtu.be/abc']), name: '레벨 디자인 강연' }} />)
   expect(screen.getByRole('link')).toHaveTextContent('레벨 디자인 강연')
   expect(screen.getByRole('link')).toHaveTextContent('youtu.be')
+})
+
+const memo = (extra: object) => ({ ...makeBlock(1, 'text', 't', ['우유', '빵']), ...extra })
+
+test('numbered lines are a numbered list, dashed lines carry the dash class', () => {
+  const { container, rerender } = render(<BlockBody block={memo({ list: 'num' })} />)
+  expect(container.querySelectorAll('ol > li')).toHaveLength(2)
+  rerender(<BlockBody block={memo({ list: 'dash' })} />)
+  expect(container.querySelector('ul')).toHaveClass('dash')
+})
+
+test('a checklist shows a box per line, ticked where it was ticked', () => {
+  render(<BlockBody block={memo({ list: 'check', checks: [false, true] })} />)
+  const boxes = screen.getAllByRole('checkbox')
+  expect(boxes).toHaveLength(2)
+  expect(boxes[0]).toHaveAttribute('aria-checked', 'false')
+  expect(boxes[0]).toHaveAccessibleName('우유')
+  expect(boxes[1]).toHaveAttribute('aria-checked', 'true')
+})
+
+test('a box can be ticked from the keyboard', () => {
+  const onCheck = vi.fn()
+  render(<BlockBody block={memo({ list: 'check' })} onCheck={onCheck} />)
+  // A click with no pointer behind it (Enter or Space on the box).
+  fireEvent.click(screen.getAllByRole('checkbox')[1], { detail: 0 })
+  expect(onCheck).toHaveBeenCalledWith(1)
 })

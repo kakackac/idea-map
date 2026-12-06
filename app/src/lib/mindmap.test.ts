@@ -57,3 +57,9 @@ test('the sample puzzle game has one branch per block', () => {
   const g = sampleData().ideas[0]
   expect(layoutMap(g).branches.map((b) => b.text)).toEqual(g.blocks.map((b) => b.title))
 })
+
+test('a block without a title is named after its first line on the map', () => {
+  const d = sampleData()
+  const idea: Idea = { ...d.ideas[0], blocks: [{ ...makeBlock(1, 'text', '', ['==첫 줄==', '둘째']) }, makeBlock(2, 'image', '', [])] }
+  expect(layoutMap(idea).branches.map((b) => b.text)).toEqual(['첫 줄', '사진'])
+})

@@ -84,6 +84,18 @@ button:focus-visible, a:focus-visible, textarea:focus, input:focus, select:focus
 .blk ul { margin: 0; padding-left: 1em; font-size: 1em; line-height: 1.25; }
 .blk li { margin: 2px 0; }
 .blk ul.plain { list-style: none; padding-left: 2px; }
+.blk ol { margin: 0; padding-left: 1.5em; font-size: 1em; line-height: 1.25; }
+.blk ul.dash { list-style: none; padding-left: 2px; }
+.blk ul.dash li { padding-left: 1em; text-indent: -1em; }
+.blk ul.dash li::before { content: "– "; }
+.blk ul.check { list-style: none; padding-left: 2px; }
+.blk ul.check li { display: flex; align-items: flex-start; gap: .45em; }
+.blk ul.check li.on > span { opacity: .55; text-decoration: line-through; }
+.blk .ck { position: relative; flex: none; width: .95em; height: .95em; min-height: 0; margin-top: .16em; padding: 0; border: 2px solid var(--ink); border-radius: 4px; background: var(--paper); cursor: pointer; }
+/* A bigger place to press than the box itself, for fingers. */
+.blk .ck::after { content: ""; position: absolute; inset: -9px; }
+.blk .ck[aria-checked=true] { background: var(--ink); }
+.blk .ck[aria-checked=true]::before { content: ""; position: absolute; left: 22%; top: 2%; width: 32%; height: 62%; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(40deg); }
 mark { background: rgba(255, 214, 0, .5); color: inherit; border-radius: 3px; padding: 0 1px; }
 .hint { color: var(--mute); border: 2px dashed var(--line); border-radius: 8px; padding: 3px 8px; font-size: .88em; line-height: 1.3; }
 .math { font-size: 1.05em; line-height: 1.35; }

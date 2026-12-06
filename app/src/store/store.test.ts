@@ -142,3 +142,14 @@ test('putting back does nothing when the note itself is gone', () => {
   expect(useStore.getState().ideas.some((i) => i.id === 1)).toBe(false)
   expect(useStore.getState().removed).toBeNull()
 })
+
+test('a checklist line can be ticked and unticked', () => {
+  st().updateBlock(1, 101, { list: 'check', lines: ['a', 'b', 'c'] })
+  st().toggleCheck(1, 101, 2)
+  expect(game().blocks.find((b) => b.id === 101)!.checks).toEqual([false, false, true])
+  st().toggleCheck(1, 101, 2)
+  st().toggleCheck(1, 101, 0)
+  expect(game().blocks.find((b) => b.id === 101)!.checks).toEqual([true, false, false])
+  st().toggleCheck(1, 101, 9)
+  expect(game().blocks.find((b) => b.id === 101)!.checks).toEqual([true, false, false])
+})

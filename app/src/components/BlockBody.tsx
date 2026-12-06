@@ -1,5 +1,6 @@
 import { calc } from '../lib/calc'
-import { richToHtml } from '../lib/richText'
+import { listOf } from '../lib/list'
+import { plain, richToHtml } from '../lib/richText'
 import { formatNum, sumRow } from '../lib/table'
 import { safeUrl } from '../lib/url'
 import { TYPES } from '../model/templates'
@@ -7,7 +8,7 @@ import type { Block } from '../model/types'
 import { ChartView } from './ChartView'
 
 /** The read-only inside of a block, for every block type. */
-export function BlockBody({ block: b }: { block: Block }) {
+export function BlockBody({ block: b, onCheck }: { block: Block; onCheck?: (line: number) => void }) {
   const L = b.lines ?? []
   if (b.type === 'chart') return <ChartView block={b} />
 
@@ -86,5 +87,21 @@ export function BlockBody({ block: b }: { block: Block }) {
   }
 
   // Memo lines carry the three markers; richToHtml escapes the text before adding their tags.
-  return <ul className={b.bullets === false ? 'plain' : undefined}>{L.map((x, k) => <li key={k} dangerouslySetInnerHTML={{ __html: richToHtml(x) }} />)}</ul>
+  const items = L.map((x, k) => <li key={k} dangerouslySetInnerHTML={{ __html: richToHtml(x) }} />)
+  const list = listOf(b)
+  if (list === 'num') return <ol>{items}</ol>
+  if (list === 'check') {
+    return (
+      <ul className="check">
+        {L.map((x, k) => (
+          <li key={k} className={b.checks?.[k] ? 'on' : undefined}>
+            {/* On the sheet a press is handled by the canvas (it must tell a tap from a drag); the click here is the keyboard's. */}
+            <button type="button" className="ck" role="checkbox" aria-checked={!!b.checks?.[k]} aria-label={plain(x)} data-ck={k} onClick={(e) => e.detail === 0 && onCheck?.(k)} />
+            <span dangerouslySetInnerHTML={{ __html: richToHtml(x) }} />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  return <ul className={list === 'none' ? 'plain' : list === 'dash' ? 'dash' : undefined}>{items}</ul>
 }

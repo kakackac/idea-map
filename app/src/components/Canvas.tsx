@@ -19,7 +19,7 @@ import type { Mode } from './Toolbar'
 export type Editing = number | 't' | null
 
 type Act =
-  | { k: 'drag'; id: number; sx: number; sy: number; bx: number; by: number; moved: boolean; onLink: boolean; patch: Partial<Block> | null }
+  | { k: 'drag'; id: number; sx: number; sy: number; bx: number; by: number; moved: boolean; onLink: boolean; ck: number | null; patch: Partial<Block> | null }
   | { k: 'rz'; id: number; h: Handle; sx: number; sy: number; start: { x: number; y: number; w: number; h: number; fs: number; mh: number }; patch: Partial<Block> | null }
   | { k: 'pen'; s: Stroke }
   | { k: 'erase'; strokes: Stroke[]; changed: boolean }
@@ -148,7 +148,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
   /** A memo to type into straight away, with no dots in front of its lines. */
   const startMemo = (at: { x: number; y: number }) => {
     madeAt.current = Date.now()
-    const id = store().addBlock(idea.id, 'text', at, { bullets: false })
+    const id = store().addBlock(idea.id, 'text', at, { bullets: false, title: '' })
     // Shown at once, so a key already on its way down lands in the new memo.
     flushSync(() => setEditing(id))
   }
@@ -220,7 +220,8 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
         return
       }
       const onLink = !!t.closest('a')
-      act.current = { k: 'drag', id, sx: e.clientX, sy: e.clientY, bx: b.x ?? 0, by: b.y ?? 0, moved: false, onLink, patch: null }
+      const box = t.closest<HTMLElement>('[data-ck]')
+      act.current = { k: 'drag', id, sx: e.clientX, sy: e.clientY, bx: b.x ?? 0, by: b.y ?? 0, moved: false, onLink, ck: box ? Number(box.dataset.ck) : null, patch: null }
       if (!onLink) e.preventDefault()
     } else if (t.closest('.ttl')) act.current = { k: 'ttl' }
   }
@@ -304,6 +305,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
       setLive(null)
     } else if (a.k === 'drag') {
       if (a.moved && a.patch) store().updateBlock(idea.id, a.id, a.patch)
+      else if (!a.moved && a.ck !== null) store().toggleCheck(idea.id, a.id, a.ck)
       else if (!a.moved && !a.onLink) setEditing(a.id)
       setLive(null)
     } else if (a.k === 'link') {
@@ -356,13 +358,13 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
       const at = spot()
       const id = idea.id
       // A file that turns out not to be a picture is dropped: there is nothing to show for it.
-      shrinkImage(photo).then((src) => useStore.getState().ideas.some((i) => i.id === id) && store().addBlock(id, 'image', at, { src }), () => {})
+      shrinkImage(photo).then((src) => useStore.getState().ideas.some((i) => i.id === id) && store().addBlock(id, 'image', at, { src, title: '' }), () => {})
       return
     }
     const got = fromClipboardText(cd.getData('text/plain'))
     if (!got) return
     e.preventDefault()
-    const blockId = store().addBlock(idea.id, got.type, spot(), got.type === 'text' ? { lines: got.lines, bullets: false } : { lines: got.lines })
+    const blockId = store().addBlock(idea.id, got.type, spot(), got.type === 'text' ? { lines: got.lines, bullets: false, title: '' } : { lines: got.lines })
     if (got.type === 'link') void nameLink(idea.id, blockId)
   }
   /** A second finger means a pinch: whatever the first finger had started is dropped. */
@@ -442,7 +444,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
           editing === b.id ? (
             <BlockEditor key={b.id} ideaId={idea.id} block={b} zoom={z} onClose={() => setEditing(null)} />
           ) : (
-            <BlockView key={b.id} block={b} handles className={(live?.id === b.id ? 'drag' : '') + (linkFrom === b.id ? ' src' : '')} />
+            <BlockView key={b.id} block={b} handles onCheck={(line) => store().toggleCheck(idea.id, b.id, line)} className={(live?.id === b.id ? 'drag' : '') + (linkFrom === b.id ? ' src' : '')} />
           ),
         )}
         <InkLayer strokes={shown.strokes} liveRef={liveG} />

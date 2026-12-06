@@ -50,6 +50,8 @@ function repairBlock(b: Block): Block | null {
     fs: num(b.fs) && b.fs > 0 ? b.fs : undefined,
     ff: oneOf(b.ff, ['hand', 'pen', 'sans']),
     hint: typeof b.hint === 'string' ? b.hint : undefined,
+    list: oneOf(b.list, ['none', 'dot', 'num', 'dash', 'check']),
+    checks: Array.isArray(b.checks) ? b.checks.map(Boolean) : undefined,
     src: typeof b.src === 'string' && b.src.startsWith('data:image/') ? b.src : undefined,
   }
   if (type === 'table') out.cells = grid(b.cells, [['']])

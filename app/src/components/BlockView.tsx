@@ -17,11 +17,11 @@ export function blockStyle(b: Block): CSSProperties {
 }
 
 /** One block on the sheet. `handles` adds the eight resize grips for the editable canvas. */
-export function BlockView({ block, handles, className }: { block: Block; handles?: boolean; className?: string }) {
+export function BlockView({ block, handles, className, onCheck }: { block: Block; handles?: boolean; className?: string; onCheck?: (line: number) => void }) {
   return (
     <section className={'blk' + (className ? ' ' + className : '')} data-b={block.id} style={blockStyle(block)}>
-      <h3>{block.title}</h3>
-      <BlockBody block={block} />
+      {block.title.trim() && <h3>{block.title}</h3>}
+      <BlockBody block={block} onCheck={onCheck} />
       {handles && HANDLES.map((h) => <i key={h} className="rz" data-h={h} />)}
     </section>
   )

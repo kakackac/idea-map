@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { shrinkImage } from '../lib/image'
 import { COLORS, FONTS, FONT_SIZES, TYPES } from '../model/templates'
-import type { Block, FontKey } from '../model/types'
+import { listOf, remapChecks } from '../lib/list'
+import type { Block, FontKey, ListStyle } from '../model/types'
 import { nameLink } from '../store/linkName'
 import { useStore } from '../store/store'
 import { GridEditor, trimGrid } from './GridEditor'
 import { RichEditor, type RichHandle } from './RichEditor'
+
+const LISTS: [ListStyle, string, string][] = [
+  ['none', '없음', '글머리표 없음'],
+  ['dot', '• 점', '글머리표 점'],
+  ['num', '1. 숫자', '글머리표 숫자'],
+  ['dash', '– 줄표', '글머리표 줄표'],
+  ['check', '☐ 체크', '체크리스트'],
+]
 
 /** The panel that replaces a block while it is being edited. Saves on 완료, Escape, or a press anywhere outside it. */
 export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: number; block: Block; zoom?: number; onClose: () => void }) {
@@ -24,7 +33,7 @@ export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: n
   const [ff, setFf] = useState<FontKey>(b.ff ?? 'hand')
   const [c, setC] = useState(b.c)
   const [sum, setSum] = useState(!!b.sum)
-  const [bullets, setBullets] = useState(b.bullets !== false)
+  const [list, setList] = useState<ListStyle>(listOf(b))
   const [src, setSrc] = useState(b.src)
   const [photoError, setPhotoError] = useState(false)
 
@@ -32,8 +41,13 @@ export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: n
   const done = useRef(false)
   const write = () => {
     if (done.current) return
-    const patch: Partial<Block> = { title: title.trim() || T.title, c, fs, ff }
-    if (b.type === 'text') Object.assign(patch, { lines: rich.current?.lines() ?? typed.current, bullets })
+    // An emptied title stays empty: the block is then shown without one.
+    const patch: Partial<Block> = { title: title.trim(), c, fs, ff }
+    if (b.type === 'text') {
+      const lines = rich.current?.lines() ?? typed.current
+      Object.assign(patch, { lines, list })
+      if (list === 'check') patch.checks = remapChecks(b.lines, b.checks, lines)
+    }
     else if (b.type === 'table') Object.assign(patch, { cells: trimGrid(grid), sum })
     else if (b.type === 'chart') patch.rows = trimGrid(grid) as [string, string][]
     else patch.lines = text.split('\n').map((x) => x.trim()).filter(Boolean)
@@ -41,7 +55,7 @@ export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: n
     // A title looked up for the old address does not describe a new one.
     const readdressed = b.type === 'link' && patch.lines?.[0] !== b.lines[0]
     if (readdressed) patch.name = undefined
-    const was: Partial<Block> = { ...b, fs: b.fs || 1, ff: b.ff ?? 'hand', sum: !!b.sum, bullets: b.bullets !== false }
+    const was: Partial<Block> = { ...b, fs: b.fs || 1, ff: b.ff ?? 'hand', sum: !!b.sum, list: listOf(b) }
     const changed: Partial<Block> = Object.fromEntries(
       Object.entries(patch).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k as keyof Block])),
     )
@@ -109,13 +123,33 @@ export function BlockEditor({ ideaId, block: b, zoom = 1, onClose }: { ideaId: n
         }
       }}
     >
-      <input type="text" className="et" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="블록 제목" />
+      <input
+        type="text"
+        className="et"
+        value={title}
+        placeholder="제목 (비워 두면 제목 없이 보여요)"
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter finishes, except the Enter that only completes a Korean syllable.
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            saveRef.current()
+          }
+        }}
+        aria-label="블록 제목"
+      />
       <div className="row">
         <button type="button" onClick={() => step(-1)} aria-label="글씨 작게">가 −</button>
         <button type="button" onClick={() => step(1)} aria-label="글씨 크게">가 +</button>
         <button type="button" onClick={() => setFf(fontKeys[(fontKeys.indexOf(ff) + 1) % fontKeys.length])}>글꼴: {FONTS[ff][0]}</button>
-        {b.type === 'text' && <button type="button" aria-pressed={bullets} aria-label="줄 앞 점" onClick={() => setBullets(!bullets)}>• 점</button>}
       </div>
+      {b.type === 'text' && (
+        <div className="row" role="group" aria-label="글머리표">
+          {LISTS.map(([k, mark, name]) => (
+            <button key={k} type="button" aria-pressed={list === k} aria-label={name} onClick={() => setList(k)}>{mark}</button>
+          ))}
+        </div>
+      )}
 
       {b.type === 'text' && <RichEditor ref={rich} lines={b.lines ?? []} style={noteFont} onLines={(l) => (typed.current = l)} />}
 

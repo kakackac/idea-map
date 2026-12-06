@@ -3,6 +3,7 @@ export type ColorKey = 'y' | 'p' | 'g' | 'b' | 'o' | 'v'
 export type FontKey = 'hand' | 'pen' | 'sans'
 export type ChartKind = 'bar' | 'line' | 'pie'
 export type TemplateKey = 'free' | 'content' | 'dev' | 'biz' | 'art' | 'study' | 'plan'
+export type ListStyle = 'none' | 'dot' | 'num' | 'dash' | 'check'
 export type PenColor = 'ink' | 'red' | 'blue' | 'green'
 
 export interface Block {
@@ -24,8 +25,12 @@ export interface Block {
   sum?: boolean
   kind?: ChartKind
   rows?: [string, string][]
-  /** Memo lines start with a dot unless this is false. */
+  /** Memo lines start with a dot unless this is false. Kept for memos made before `list`. */
   bullets?: boolean
+  /** What stands in front of each memo line. */
+  list?: ListStyle
+  /** For a checklist: which lines are ticked, by position. */
+  checks?: boolean[]
   /** The title of the page a link block points to, when it could be looked up. */
   name?: string
 }

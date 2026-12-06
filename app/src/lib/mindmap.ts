@@ -1,3 +1,4 @@
+import { TYPES } from '../model/templates'
 import type { Block, ColorKey, Idea } from '../model/types'
 import { calc } from './calc'
 import { chartRows } from './chart'
@@ -86,7 +87,7 @@ export function layoutMap(idea: Idea): MapLayout {
       const x1 = d > 0 ? bx : bx + BRANCH_W
       const mx = (x0 + x1) / 2
       out.paths.push({ d: `M${x0} ${cy}C${mx} ${cy} ${mx} ${by} ${x1} ${by}`, width: 3 })
-      out.branches.push({ x: bx, y: by - 17, w: BRANCH_W, text: x.b.title, id: x.b.id, c: x.b.c, side: d })
+      out.branches.push({ x: bx, y: by - 17, w: BRANCH_W, text: x.b.title.trim() || plain(x.b.lines.find((l) => l.trim()) ?? '') || TYPES[x.b.type].name, id: x.b.id, c: x.b.c, side: d })
       x.tw.forEach((t, j) => {
         const ty = y + 9 + ROW * (j + 0.5) + (h - 18 - x.tw.length * ROW) / 2
         const tx = d > 0 ? bx + BRANCH_W + GAP2 : bx - GAP2 - LEAF_W

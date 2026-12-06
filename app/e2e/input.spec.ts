@@ -74,3 +74,34 @@ test.describe('phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
   })
 })
+
+test('a memo can become a checklist whose boxes are ticked on the paper, and lose its title', async ({ page }) => {
+  await open(page)
+  const sheet = (await page.locator('main.sheet').boundingBox())!
+  const n = await blocks(page).count()
+  await page.mouse.dblclick(sheet.x + 700, sheet.y + 420)
+  await page.keyboard.type('milk')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('bread')
+  await page.getByRole('button', { name: '체크리스트' }).click()
+  await page.getByRole('button', { name: '완료' }).click()
+  const memo = blocks(page).nth(n)
+  await expect(memo.locator('h3')).toHaveCount(0)
+  const boxes = memo.getByRole('checkbox')
+  await expect(boxes).toHaveCount(2)
+  await boxes.nth(1).click()
+  await expect(boxes.nth(1)).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('.ed')).toHaveCount(0)
+  // Kept after a reload.
+  await page.reload()
+  await expect(blocks(page).nth(n).getByRole('checkbox').nth(1)).toHaveAttribute('aria-checked', 'true')
+
+  // An existing block: wipe the title, press Enter, and the title is gone.
+  const first = blocks(page).first()
+  await first.locator('h3').click()
+  const title = page.getByRole('textbox', { name: '블록 제목' })
+  await title.fill('')
+  await title.press('Enter')
+  await expect(page.locator('.ed')).toHaveCount(0)
+  await expect(first.locator('h3')).toHaveCount(0)
+})

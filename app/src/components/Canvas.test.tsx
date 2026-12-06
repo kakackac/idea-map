@@ -125,3 +125,38 @@ test('nothing is pasted onto the paper in pen mode', () => {
   paste({ text: 'x' })
   expect(idea().blocks).toHaveLength(n)
 })
+
+test('pressing a tick box ticks it and does not open the editor', () => {
+  useStore.getState().updateBlock(1, 101, { list: 'check', lines: ['우유', '빵'] })
+  const { world, setEditing } = edit()
+  const box = world.querySelectorAll('[role=checkbox]')[1]
+  fireEvent.pointerDown(box, { pointerId: 1, clientX: 50, clientY: 50 })
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 50, clientY: 50 })
+  expect(idea().blocks.find((b) => b.id === 101)!.checks).toEqual([false, true])
+  expect(setEditing).not.toHaveBeenCalled()
+})
+
+test('dragging a block by its tick box moves it without ticking', () => {
+  useStore.getState().updateBlock(1, 101, { list: 'check', lines: ['우유', '빵'], x: 10, y: 10 })
+  const { world } = edit()
+  const box = world.querySelectorAll('[role=checkbox]')[0]
+  fireEvent.pointerDown(box, { pointerId: 1, clientX: 50, clientY: 50 })
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 90, clientY: 80 })
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 90, clientY: 80 })
+  const b = idea().blocks.find((x) => x.id === 101)!
+  expect(b.checks ?? []).not.toContain(true)
+  expect([b.x, b.y]).toEqual([50, 40])
+})
+
+test('a block whose title was wiped shows no title', () => {
+  useStore.getState().updateBlock(1, 101, { title: '' })
+  const { world } = edit()
+  expect(world.querySelector('.blk[data-b="101"] h3')).toBeNull()
+  expect(world.querySelector('.blk[data-b="102"] h3')).not.toBeNull()
+})
+
+test('a memo typed straight onto the paper starts without a title', () => {
+  edit()
+  fireEvent.keyDown(document.body, { key: 'a' })
+  expect(last().title).toBe('')
+})

@@ -22,6 +22,8 @@ interface State {
   addBlock(ideaId: number, type: BlockType, at: { x: number; y: number }, preset?: Partial<Block>): number
   updateBlock(ideaId: number, blockId: number, patch: Partial<Block>): void
   removeBlock(ideaId: number, blockId: number): void
+  /** Ticks or unticks one line of a checklist memo. */
+  toggleCheck(ideaId: number, blockId: number, line: number): void
   /** The block deleted last, kept (for this visit only) so the deletion can be undone. */
   removed: { ideaId: number; block: Block; links: Idea['links']; index: number } | null
   restoreBlock(): void
@@ -112,7 +114,7 @@ export const useStore = create<State>()((set, get) => {
         auto: false,
         blocks: [
           ...i.blocks,
-          makeBlock(id, type, extra.title || TYPES[type].title, [], COLORS[i.blocks.length % COLORS.length], {
+          makeBlock(id, type, extra.title ?? TYPES[type].title, [], COLORS[i.blocks.length % COLORS.length], {
             ...extra,
             x: at.x,
             y: at.y,
@@ -128,6 +130,14 @@ export const useStore = create<State>()((set, get) => {
         ...i,
         auto: manual ? false : i.auto,
         blocks: i.blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)),
+      }))
+    },
+    toggleCheck(ideaId, blockId, line) {
+      editIdea(ideaId, (i) => ({
+        ...i,
+        blocks: i.blocks.map((b) =>
+          b.id === blockId && line >= 0 && line < b.lines.length ? { ...b, checks: b.lines.map((_, k) => (k === line ? !b.checks?.[k] : !!b.checks?.[k])) } : b,
+        ),
       }))
     },
     removed: null,

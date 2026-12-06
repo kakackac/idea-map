@@ -41,14 +41,52 @@ test('on a zoomed-out sheet the editor stays at reading size', () => {
   expect((container.querySelector('.ed') as HTMLElement).style.transform).toBe('scale(2)')
 })
 
-test('the dots in front of memo lines can be turned off', () => {
+const style = (name: string) => screen.getByRole('button', { name })
+
+test('a memo can have dots, numbers, dashes, tick boxes or nothing in front of its lines', () => {
   render(<BlockEditor ideaId={1} block={block()} zoom={1} onClose={() => {}} />)
-  const dots = screen.getByRole('button', { name: '줄 앞 점' })
-  expect(dots).toHaveAttribute('aria-pressed', 'true')
-  fireEvent.click(dots)
-  expect(dots).toHaveAttribute('aria-pressed', 'false')
+  expect(style('글머리표 점')).toHaveAttribute('aria-pressed', 'true')
+  for (const n of ['글머리표 없음', '글머리표 숫자', '글머리표 줄표', '체크리스트']) expect(style(n)).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(style('글머리표 숫자'))
+  expect(style('글머리표 숫자')).toHaveAttribute('aria-pressed', 'true')
+  expect(style('글머리표 점')).toHaveAttribute('aria-pressed', 'false')
   fireEvent.click(screen.getByRole('button', { name: '완료' }))
-  expect(block().bullets).toBe(false)
+  expect(block().list).toBe('num')
+})
+
+test('ticks stay with their lines when a checklist is edited', () => {
+  useStore.getState().updateBlock(1, block().id, { list: 'check', lines: ['우유', '빵'], checks: [false, true] })
+  render(<BlockEditor ideaId={1} block={block()} zoom={1} onClose={() => {}} />)
+  const box = screen.getByRole('textbox', { name: '내용' })
+  box.innerHTML = '<div>달걀</div><div>빵</div><div>우유</div>'
+  fireEvent.input(box)
+  fireEvent.click(screen.getByRole('button', { name: '완료' }))
+  expect(block().lines).toEqual(['달걀', '빵', '우유'])
+  expect(block().checks).toEqual([false, true, false])
+})
+
+test('a title that is wiped stays empty', () => {
+  render(<BlockEditor ideaId={1} block={block()} zoom={1} onClose={() => {}} />)
+  fireEvent.change(screen.getByRole('textbox', { name: '블록 제목' }), { target: { value: '   ' } })
+  fireEvent.click(screen.getByRole('button', { name: '완료' }))
+  expect(block().title).toBe('')
+})
+
+test('Enter in the title finishes, like 완료', () => {
+  const onClose = vi.fn()
+  render(<BlockEditor ideaId={1} block={block()} zoom={1} onClose={onClose} />)
+  const t = screen.getByRole('textbox', { name: '블록 제목' })
+  fireEvent.change(t, { target: { value: '고친 제목' } })
+  fireEvent.keyDown(t, { key: 'Enter' })
+  expect(onClose).toHaveBeenCalled()
+  expect(block().title).toBe('고친 제목')
+})
+
+test('Enter while a Korean syllable is still being composed does not finish', () => {
+  const onClose = vi.fn()
+  render(<BlockEditor ideaId={1} block={block()} zoom={1} onClose={onClose} />)
+  fireEvent.keyDown(screen.getByRole('textbox', { name: '블록 제목' }), { key: 'Enter', isComposing: true })
+  expect(onClose).not.toHaveBeenCalled()
 })
 
 test('the kind of a graph is chosen once, when it is added, and not asked again', () => {
