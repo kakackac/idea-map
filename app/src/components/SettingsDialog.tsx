@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { type Theme, readTheme, saveTheme } from '../lib/theme'
 import { useSession } from '../sync/session'
 import { Modal } from './Modal'
@@ -110,6 +111,10 @@ export function SettingsDialog({ onClose, onLogin }: { onClose: () => void; onLo
           )}
         </>
       )}
+      <h3 className="sech">안내</h3>
+      <ul className="setlist">
+        <li><Link to="/legal" onClick={onClose}>이용약관 및 개인정보처리방침</Link></li>
+      </ul>
       <div className="row">
         <button type="button" className="go" onClick={onClose}>닫기</button>
       </div>

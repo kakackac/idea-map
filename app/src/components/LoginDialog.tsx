@@ -41,7 +41,7 @@ export function LoginDialog({ onClose }: { onClose: () => void }) {
       </div>
       {failed && <p className="note" role="alert">로그인을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
       <p className="note">
-        로그인하면 <Link to="/terms" onClick={onClose}>이용약관</Link>과 <Link to="/privacy" onClick={onClose}>개인정보처리방침</Link>에 동의하는 것으로 봐요.
+        로그인하면 <Link to="/legal" onClick={onClose}>이용약관 및 개인정보처리방침</Link>에 동의하는 것으로 봐요.
       </p>
       <div className="row">
         <button type="button" onClick={onClose}>닫기</button>

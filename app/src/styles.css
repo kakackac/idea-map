@@ -21,7 +21,7 @@
 :root[data-theme=light] { color-scheme: light; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; }
-body { background: var(--bg); color: var(--ink); font: 16px/1.55 "IBM Plex Sans KR", system-ui, sans-serif; overflow-x: clip; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 "IBM Plex Sans KR", system-ui, sans-serif; overflow-x: clip; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 a { color: inherit; }
 .wrap { max-width: 1400px; margin: 0 auto; padding: 14px max(14px, 2vw) 28px; }
 button, .btn { font: inherit; font-size: 15px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); padding: 0 14px; cursor: pointer; }
@@ -216,6 +216,10 @@ mark { background: rgba(255, 214, 0, .5); color: inherit; border-radius: 3px; pa
 .modal .row.start { justify-content: flex-start; margin-top: 8px; }
 .modal .sech { margin: 16px 0 8px; font-size: 15px; }
 .modal h2 + .sech { margin-top: 0; }
+.modal .setlist { list-style: none; margin: 0; padding: 0; }
+.modal .setlist a { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 10px; color: var(--ink); text-decoration: none; }
+.modal .setlist a::after { content: "›"; color: var(--mute); font-size: 20px; }
+.legal h3 { font-size: 16px; margin: 20px 0 6px; }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; background: var(--chip); }
 .modal .seg label { flex: 1; margin: 0; min-height: 40px; display: grid; place-items: center; border-radius: 9px; font-size: 15px; color: var(--ink); cursor: pointer; position: relative; }
 .modal .seg label.on { background: var(--ink); color: var(--bg); font-weight: 700; }

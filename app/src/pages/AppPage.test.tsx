@@ -301,3 +301,18 @@ test('each note tab has a settings button; the paper’s pattern and colour are 
   await user.click(screen.getByRole('button', { name: '아이디어 정리 노트 앱 노트 설정' }))
   expect(within(screen.getByRole('dialog', { name: '노트 설정' })).getByRole('radio', { name: '모눈' })).toBeChecked()
 })
+
+test('the terms and privacy policy are one page, reached from settings and not from the foot of the app', async () => {
+  open('/app/dev')
+  expect(screen.queryByRole('link', { name: /이용약관|개인정보/ })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: '설정' }))
+  await userEvent.click(screen.getByRole('link', { name: '이용약관 및 개인정보처리방침' }))
+  expect(screen.getByRole('heading', { level: 1, name: '이용약관 및 개인정보처리방침' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 2, name: '이용약관' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 2, name: '개인정보처리방침' })).toBeInTheDocument()
+})
+
+test.each(['/privacy', '/terms', '/legal'])('the old address %s still shows the combined page', (path) => {
+  open(path)
+  expect(screen.getByRole('heading', { level: 1, name: '이용약관 및 개인정보처리방침' })).toBeInTheDocument()
+})

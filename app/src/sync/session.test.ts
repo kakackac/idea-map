@@ -13,6 +13,7 @@ function fakes() {
     rpcError: null as null | { message: string },
     signedOut: 0,
     oauth: [] as unknown[],
+    codes: [] as string[],
     signOutArgs: [] as unknown[],
     auth: {
       onAuthStateChange: (fn: typeof cb) => {
@@ -21,6 +22,10 @@ function fakes() {
       },
       signInWithOAuth: async (a: unknown) => {
         client.oauth.push(a)
+        return { data: { url: 'https://login.example/start' }, error: null }
+      },
+      exchangeCodeForSession: async (code: string) => {
+        client.codes.push(code)
         return { error: null }
       },
       signOut: async (a?: unknown) => {
@@ -197,4 +202,45 @@ test('signing out before the notes ever reached the account keeps them on the de
   expect(await useSession.getState().signOut()).toBe('done')
   expect(useSession.getState().user).toBeNull()
   expect(useStore.getState().ideas.find((i) => i.id === 1)!.t).toBe('아직 계정에 없는 노트')
+})
+
+function fakeShell() {
+  const shell = {
+    redirect: 'app.ssiat.note://login',
+    opened: [] as string[],
+    closed: 0,
+    back: (_url: string) => {},
+    open: async (url: string) => void shell.opened.push(url),
+    close: async () => void shell.closed++,
+    onReturn: (fn: (url: string) => void) => void (shell.back = fn),
+  }
+  return shell
+}
+
+test('inside the store app, sign-in opens in the system browser and comes back to the app’s own address', async () => {
+  const f = fakes()
+  const shell = fakeShell()
+  initSession(f.client as unknown as AuthClient, f.makeRemote, shell)
+  await useSession.getState().signIn('google')
+  expect(f.client.oauth[0]).toEqual({ provider: 'google', options: { redirectTo: 'app.ssiat.note://login', skipBrowserRedirect: true } })
+  expect(shell.opened).toEqual(['https://login.example/start'])
+})
+
+test('coming back to the store app with a code finishes the sign-in and closes the browser', async () => {
+  const f = fakes()
+  const shell = fakeShell()
+  initSession(f.client as unknown as AuthClient, f.makeRemote, shell)
+  shell.back('app.ssiat.note://login?code=abc123')
+  await vi.waitFor(() => expect(shell.closed).toBe(1))
+  expect(f.client.codes).toEqual(['abc123'])
+})
+
+test('coming back without a code, or to another address, signs nobody in', async () => {
+  const f = fakes()
+  const shell = fakeShell()
+  initSession(f.client as unknown as AuthClient, f.makeRemote, shell)
+  shell.back('app.ssiat.note://login?error=access_denied')
+  shell.back('app.ssiat.note://other?code=zzz')
+  await vi.waitFor(() => expect(shell.closed).toBe(1))
+  expect(f.client.codes).toEqual([])
 })

@@ -94,10 +94,6 @@ export function AppPage() {
           {idea ? '' : '노트를 누르면 열려요. '}
           {signedIn ? '노트는 이 기기와 계정에 저장돼요.' : '베타 버전이라 노트는 이 기기의 이 브라우저에만 저장돼요.'}
         </span>
-        <nav aria-label="안내">
-          <Link to="/privacy">개인정보처리방침</Link>
-          <Link to="/terms">이용약관</Link>
-        </nav>
       </div>
 
       {secDlg && (

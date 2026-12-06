@@ -2,15 +2,16 @@ import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppPage } from './pages/AppPage'
 import { Landing } from './pages/Landing'
-import { Privacy, Terms } from './pages/Legal'
+import { Legal } from './pages/Legal'
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/app/:sectorKey?/:ideaId?" element={<AppPage />} />
-      <Route path="/privacy" element={<Privacy />} />
-      <Route path="/terms" element={<Terms />} />
+      <Route path="/legal" element={<Legal />} />
+      <Route path="/privacy" element={<Legal />} />
+      <Route path="/terms" element={<Legal />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

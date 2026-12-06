@@ -59,8 +59,7 @@ export function Landing() {
 
       <footer>
         <Link to="/app">바로 시작하기</Link>
-        <Link to="/privacy">개인정보처리방침</Link>
-        <Link to="/terms">이용약관</Link>
+        <Link to="/legal">이용약관 및 개인정보처리방침</Link>
       </footer>
     </div>
   )

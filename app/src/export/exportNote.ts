@@ -1,3 +1,5 @@
+import { saveFile } from '../lib/native'
+
 export function fileName(title: string, ext: 'png' | 'pdf'): string {
   const base = title.replace(/[\\/:*?"<>|]/g, '').trim()
   return (base || '아이디어') + '.' + ext
@@ -80,20 +82,9 @@ async function renderNote(node: HTMLElement): Promise<{ url: string; w: number; 
   return { url, w, h }
 }
 
-function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
-
 export async function exportPng(node: HTMLElement, title: string): Promise<void> {
   const { url } = await renderNote(node)
-  download(await (await fetch(url)).blob(), fileName(title, 'png'))
+  await saveFile(await (await fetch(url)).blob(), fileName(title, 'png'))
 }
 
 export async function exportPdf(node: HTMLElement, title: string): Promise<void> {
@@ -101,5 +92,5 @@ export async function exportPdf(node: HTMLElement, title: string): Promise<void>
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ ...pdfPageSize(w, h), unit: 'px', hotfixes: ['px_scaling'], compress: true })
   pdf.addImage(url, 'PNG', 0, 0, w, h)
-  download(pdf.output('blob'), fileName(title, 'pdf'))
+  await saveFile(pdf.output('blob'), fileName(title, 'pdf'))
 }

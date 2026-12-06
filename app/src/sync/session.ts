@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { Shell } from '../lib/native'
 import { sampleData } from '../model/sample'
 import type { Data } from '../model/types'
 import { save } from '../store/persist'
@@ -17,7 +18,8 @@ interface AuthUser {
 export interface AuthClient {
   auth: {
     onAuthStateChange(cb: (event: string, session: { user: AuthUser } | null) => void): { data: { subscription: { unsubscribe(): void } } }
-    signInWithOAuth(a: { provider: string; options?: { redirectTo?: string } }): Promise<{ error: unknown }>
+    signInWithOAuth(a: { provider: string; options?: { redirectTo?: string; skipBrowserRedirect?: boolean } }): Promise<{ data?: { url?: string | null } | null; error: unknown }>
+    exchangeCodeForSession(code: string): Promise<{ error: unknown }>
     signOut(a?: { scope?: 'local' | 'global' | 'others' }): Promise<{ error: unknown }>
   }
   rpc(name: string): PromiseLike<{ error: unknown }>
@@ -37,6 +39,7 @@ interface SessionState {
 }
 
 let client: AuthClient | null = null
+let shell: Shell | null = null
 let makeRemote: (userId: string) => Remote = () => {
   throw new Error('no server')
 }
@@ -92,6 +95,13 @@ export const useSession = create<SessionState>()(() => ({
 
   async signIn(provider) {
     if (!client) return
+    if (shell) {
+      // Inside the store app the provider's page opens in the system browser and returns to the app's own address.
+      const { data, error } = await client.auth.signInWithOAuth({ provider, options: { redirectTo: shell.redirect, skipBrowserRedirect: true } })
+      if (error) throw error
+      if (data?.url) await shell.open(data.url)
+      return
+    }
     // Come back to this same page; the address must also be listed in the Supabase project's redirect URLs.
     const { error } = await client.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } })
     if (error) throw error
@@ -136,10 +146,11 @@ export const useSession = create<SessionState>()(() => ({
 }))
 
 /** Connects the session to a server (or to none). Called once at start-up; tests call it with fakes. */
-export function initSession(c: AuthClient | null, remoteFor: (userId: string) => Remote): void {
+export function initSession(c: AuthClient | null, remoteFor: (userId: string) => Remote, nativeShell: Shell | null = null): void {
   unsubscribe?.()
   unsubscribe = null
   client = c
+  shell = c ? nativeShell : null
   setEngine(null)
   makeRemote = remoteFor
   useSession.setState({ available: !!c, user: null, status: 'off', pending: 0 })
@@ -156,4 +167,9 @@ export function initSession(c: AuthClient | null, remoteFor: (userId: string) =>
     }, 0)
   })
   unsubscribe = () => data.subscription.unsubscribe()
+  nativeShell?.onReturn((url) => {
+    if (client !== c || !url.startsWith(nativeShell.redirect)) return
+    const code = new URL(url).searchParams.get('code')
+    void (code ? c.auth.exchangeCodeForSession(code).catch(() => {}) : Promise.resolve()).then(() => nativeShell.close())
+  })
 }
