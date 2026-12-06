@@ -43,10 +43,18 @@ export interface Link {
 /** x, y and optionally pen pressure (0–1). */
 export type Point = [number, number] | [number, number, number]
 
+export type PenKind = 'pen' | 'pencil' | 'hl'
+export type ShapeKind = 'line' | 'arrow' | 'rect' | 'oval'
+
 export interface Stroke {
   p: Point[]
-  c: PenColor
+  /** A named pen colour, or any colour as #rrggbb. */
+  c: PenColor | string
   s: number
+  /** Which pen drew it; a plain pen when missing. */
+  t?: PenKind
+  /** A drawn shape: its points are joined by straight edges instead of a smoothed curve. */
+  sh?: boolean
 }
 
 export interface Idea {

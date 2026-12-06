@@ -2,11 +2,10 @@ import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEv
 import { flushSync } from 'react-dom'
 import { extent } from '../lib/geometry'
 import { shrinkImage } from '../lib/image'
-import { eraseAt, strokeSegments } from '../lib/ink'
+import { bounds, eraseAt, eraseStrokes, lassoPick, moveStrokes, shapePoints, strokeAt, strokeLook, strokeSegments } from '../lib/ink'
 import { type Handle, findFreeSpot, resize } from '../lib/layout'
 import { fromClipboardText } from '../lib/paste'
-import { PEN_COLORS } from '../model/templates'
-import type { Block, Idea, PenColor, Point, Sector, Stroke } from '../model/types'
+import type { Block, Idea, Point, Sector, ShapeKind, Stroke } from '../model/types'
 import { nameLink } from '../store/linkName'
 import { useStore } from '../store/store'
 import { BlockEditor } from './BlockEditor'
@@ -14,7 +13,7 @@ import { BlockView } from './BlockView'
 import { InkLayer } from './InkLayer'
 import { LinksLayer } from './LinksLayer'
 import { NoteTitle } from './NoteTitle'
-import type { Mode } from './Toolbar'
+import { type Eraser, type Mode, isDraw, isShape } from './Toolbar'
 
 export type Editing = number | 't' | null
 
@@ -23,6 +22,9 @@ type Act =
   | { k: 'rz'; id: number; h: Handle; sx: number; sy: number; start: { x: number; y: number; w: number; h: number; fs: number; mh: number }; patch: Partial<Block> | null }
   | { k: 'pen'; s: Stroke }
   | { k: 'erase'; strokes: Stroke[]; changed: boolean }
+  | { k: 'shape'; kind: ShapeKind; a: [number, number]; s: Stroke; moved: boolean }
+  | { k: 'lasso'; p: [number, number][] }
+  | { k: 'move'; sx: number; sy: number; strokes: Stroke[] | null }
   | { k: 'link'; fresh: boolean; sx: number; sy: number }
   | { k: 'ttl' }
 
@@ -31,7 +33,12 @@ interface Props {
   sector: Sector
   mode: Mode
   zoom: number
-  pen: { c: PenColor; s: number }
+  pen: { c: string; s: number }
+  /** Whether the eraser rubs out what it touches or takes whole strokes. */
+  eraser?: Eraser
+  /** The strokes the lasso holds, by position. */
+  picked?: number[]
+  onPick?(idx: number[]): void
   editing: Editing
   setEditing(v: Editing): void
   /** Called with the strokes as they were, just before ink is added or rubbed out. */
@@ -42,9 +49,10 @@ interface Props {
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
+const NONE: number[] = []
 
 /** The free-placement sheet: move, resize, connect and draw. One Pointer Events path for finger, pen and mouse. */
-export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, onInkChange, frame, found }: Props) {
+export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, onInkChange, frame, found, eraser = 'part', picked = NONE, onPick }: Props) {
   const store = useStore.getState
   const world = useRef<HTMLDivElement>(null)
   const liveG = useRef<SVGGElement>(null)
@@ -60,6 +68,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
   const [linkFrom, setLinkFrom] = useState<number | null>(null)
   const [linkPt, setLinkPt] = useState<[number, number] | null>(null)
   const [inkLocal, setInkLocal] = useState<Stroke[] | null>(null)
+  const [loop, setLoop] = useState<[number, number][] | null>(null)
   const [view, setView] = useState({ w: 0, h: 0 })
   const [titleDraft, setTitleDraft] = useState(idea.t)
 
@@ -131,7 +140,9 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
         return p
       }),
     )
-    g.style.stroke = s ? PEN_COLORS[s.c] : ''
+    const look = s && strokeLook(s)
+    g.style.stroke = look ? look.color : ''
+    g.style.opacity = look ? String(look.opacity) : ''
   }
 
   const isPaper = (t: EventTarget | null) => t instanceof Element && !t.closest('.blk,.ttl,.ttlin,.ed,a,button,input,textarea')
@@ -181,7 +192,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
     if (e.button > 0) return
     const t = e.target as Element
     if (t.closest('.ed,.ttlin')) return
-    if (mode === 'pen' || mode === 'erase') {
+    if (isDraw(mode)) {
       if (e.pointerType === 'pen') penSeen.current = true
       else if (e.pointerType === 'touch' && penSeen.current) return // a resting palm, once a pen is in use
       e.preventDefault()
@@ -190,7 +201,25 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
         erase(e.nativeEvent)
         return
       }
+      if (mode === 'lasso') {
+        const q = wpos(e)
+        const box = bounds(idea.strokes, picked)
+        const pad = 8 / z
+        // A press inside the box round the picked strokes moves them; anywhere else starts a new loop.
+        if (box && q[0] >= box.x - pad && q[0] <= box.x + box.w + pad && q[1] >= box.y - pad && q[1] <= box.y + box.h + pad) act.current = { k: 'move', sx: q[0], sy: q[1], strokes: null }
+        else {
+          act.current = { k: 'lasso', p: [q] }
+          setLoop([q])
+        }
+        return
+      }
+      if (isShape(mode)) {
+        const a = wpos(e)
+        act.current = { k: 'shape', kind: mode, a, s: { p: [a], c: pen.c, s: pen.s, sh: true }, moved: false }
+        return
+      }
       const s: Stroke = { p: [ppos(e.nativeEvent)], c: pen.c, s: pen.s }
+      if (mode !== 'pen') s.t = mode
       act.current = { k: 'pen', s }
       drawLive(s)
       return
@@ -231,7 +260,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
   const erase = (e: PointerEvent) => {
     const a = act.current
     if (a?.k !== 'erase') return
-    const out = eraseAt(a.strokes, wpos(e), 11 / z)
+    const out = (eraser === 'stroke' ? eraseStrokes : eraseAt)(a.strokes, wpos(e), 11 / z)
     if (!out) return
     if (!a.changed) onInkChange(idea.strokes)
     a.changed = true
@@ -256,6 +285,28 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
         if (Math.hypot(q[0] - l[0], q[1] - l[1]) >= 2) a.s.p.push(q)
       }
       drawLive(a.s)
+      return
+    }
+    if (a.k === 'shape') {
+      const q = wpos(e)
+      if (Math.hypot(q[0] - a.a[0], q[1] - a.a[1]) * z >= 4) a.moved = true
+      a.s.p = shapePoints(a.kind, a.a, q)
+      drawLive(a.moved ? a.s : null)
+      return
+    }
+    if (a.k === 'lasso') {
+      const q = wpos(e)
+      const l = a.p[a.p.length - 1]
+      if (Math.hypot(q[0] - l[0], q[1] - l[1]) * z >= 3) {
+        a.p.push(q)
+        setLoop([...a.p])
+      }
+      return
+    }
+    if (a.k === 'move') {
+      const q = wpos(e)
+      a.strokes = moveStrokes(idea.strokes, picked, q[0] - a.sx, q[1] - a.sy)
+      setInkLocal(a.strokes)
       return
     }
     if (a.k === 'link') return setLinkPt(wpos(e))
@@ -296,6 +347,25 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
       onInkChange(idea.strokes)
       store().setStrokes(idea.id, [...idea.strokes, a.s])
       drawLive(null)
+    } else if (a.k === 'shape') {
+      if (a.moved) {
+        onInkChange(idea.strokes)
+        store().setStrokes(idea.id, [...idea.strokes, a.s])
+      }
+      drawLive(null)
+    } else if (a.k === 'lasso') {
+      setLoop(null)
+      if (a.p.length >= 4) onPick?.(lassoPick(idea.strokes, a.p))
+      else {
+        const k = strokeAt(idea.strokes, a.p[0], 8 / z)
+        onPick?.(k < 0 ? [] : [k])
+      }
+    } else if (a.k === 'move') {
+      if (a.strokes) {
+        onInkChange(idea.strokes)
+        store().setStrokes(idea.id, a.strokes)
+      }
+      setInkLocal(null)
     } else if (a.k === 'erase') {
       if (a.changed) store().setStrokes(idea.id, a.strokes)
       setInkLocal(null)
@@ -333,6 +403,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
     drawLive(null)
     setLive(null)
     setInkLocal(null)
+    setLoop(null)
     if (a.k === 'link') {
       setLinkFrom(null)
       setLinkPt(null)
@@ -377,6 +448,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
     drawLive(null)
     setLive(null)
     setInkLocal(null)
+    setLoop(null)
     if (a.k === 'link') {
       setLinkFrom(null)
       setLinkPt(null)
@@ -449,7 +521,7 @@ export function Canvas({ idea, sector, mode, zoom: z, pen, editing, setEditing, 
             <BlockView key={b.id} block={b} handles onCheck={(line) => store().toggleCheck(idea.id, b.id, line)} className={(live?.id === b.id ? 'drag' : '') + (linkFrom === b.id ? ' src' : '') + (found === b.id ? ' found' : '')} />
           ),
         )}
-        <InkLayer strokes={shown.strokes} liveRef={liveG} />
+        <InkLayer strokes={shown.strokes} liveRef={liveG} box={mode === 'lasso' ? bounds(shown.strokes, picked) : null} loop={loop} zoom={z} />
       </div>
     </div>
   )

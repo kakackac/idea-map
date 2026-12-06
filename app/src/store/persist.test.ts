@@ -1,5 +1,5 @@
 import { sampleData } from '../model/sample'
-import { BACKUP_KEY, KEY, isData, load, save } from './persist'
+import { BACKUP_KEY, KEY, isData, load, repairData, save } from './persist'
 
 test('nothing stored starts with the sample', () => {
   const r = load()
@@ -93,4 +93,17 @@ test('stored notes that cannot be used are set aside before the sample replaces 
 test('a first visit sets nothing aside', () => {
   expect(load().setAside).toBe(false)
   expect(localStorage.getItem(BACKUP_KEY)).toBeNull()
+})
+
+test('pen kinds, shapes and custom colours survive a reload; nonsense falls back to a plain pen', () => {
+  const d = sampleData()
+  d.ideas[0].strokes = [
+    { p: [[0, 0], [5, 5]], c: '#facc15', s: 16, t: 'hl' },
+    { p: [[0, 0], [5, 5]], c: 'blue', s: 2, sh: true },
+    { p: [[0, 0], [5, 5]], c: 'javascript:1', s: 2, t: 'crayon', sh: 'yes' } as never,
+  ]
+  const out = repairData(JSON.parse(JSON.stringify(d))).ideas[0].strokes
+  expect(out[0]).toEqual({ p: [[0, 0], [5, 5]], c: '#facc15', s: 16, t: 'hl' })
+  expect(out[1]).toEqual({ p: [[0, 0], [5, 5]], c: 'blue', s: 2, sh: true })
+  expect(out[2]).toEqual({ p: [[0, 0], [5, 5]], c: 'ink', s: 2 })
 })

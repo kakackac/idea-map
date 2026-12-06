@@ -1,0 +1,85 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Toolbar } from './Toolbar'
+
+type Props = Parameters<typeof Toolbar>[0]
+const show = (over: Partial<Props> = {}) => {
+  const p: Props = {
+    mode: 'edit', mapOn: false, zoom: 1, pen: { c: 'ink', s: 2.6 }, eraser: 'part', picked: 0, canUndo: false, canRedo: false,
+    onTab: vi.fn(), onAdd: vi.fn(), onMode: vi.fn(), onPen: vi.fn(), onEraser: vi.fn(), onClear: vi.fn(), onUndo: vi.fn(), onRedo: vi.fn(),
+    onPickedDelete: vi.fn(), onPickedCopy: vi.fn(), onMap: vi.fn(), onZoom: vi.fn(), exportMenu: null, ...over,
+  }
+  render(<Toolbar {...p} />)
+  return p
+}
+const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
+
+test('the blocks tab holds what goes on the note; drawing tools stay out of the way', async () => {
+  const p = show()
+  expect(screen.getByRole('tab', { name: '블록' })).toHaveAttribute('aria-selected', 'true')
+  expect(names()).toEqual(expect.arrayContaining(['메모', '표', '선택', '연결', '맵 보기']))
+  expect(screen.queryByRole('button', { name: '형광펜' })).toBeNull()
+  await userEvent.click(screen.getByRole('tab', { name: '그리기' }))
+  expect(p.onTab).toHaveBeenCalledWith('draw')
+})
+
+test('the drawing tab holds pens, shapes, eraser and lasso', async () => {
+  const p = show({ mode: 'pen' })
+  expect(screen.getByRole('tab', { name: '그리기' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.queryByRole('button', { name: '메모' })).toBeNull()
+  for (const n of ['펜', '연필', '형광펜', '지우개', '올가미', '직선', '화살표', '사각형', '원']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '펜' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(screen.getByRole('button', { name: '형광펜' }))
+  expect(p.onMode).toHaveBeenCalledWith('hl')
+  await userEvent.click(screen.getByRole('button', { name: '사각형' }))
+  expect(p.onMode).toHaveBeenCalledWith('rect')
+  await userEvent.click(screen.getByRole('tab', { name: '블록' }))
+  expect(p.onTab).toHaveBeenCalledWith('blocks')
+})
+
+test('a pen has ten colours, any other colour by hand, and its widths', async () => {
+  const p = show({ mode: 'pencil', pen: { c: 'red', s: 2.6 } })
+  expect(screen.getAllByRole('button', { name: /^펜 색 / })).toHaveLength(10)
+  expect(screen.getByRole('button', { name: '펜 색 빨강' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(screen.getByRole('button', { name: '펜 색 보라' }))
+  expect(p.onPen).toHaveBeenCalledWith({ c: '#8b5cf6', s: 2.6 })
+  await userEvent.click(screen.getByRole('button', { name: '펜 굵기 8' }))
+  expect(p.onPen).toHaveBeenCalledWith({ c: 'red', s: 8 })
+  expect(screen.getByLabelText('펜 색 직접 고르기')).toHaveAttribute('type', 'color')
+})
+
+test('the highlighter offers wide tips', () => {
+  show({ mode: 'hl', pen: { c: '#facc15', s: 16 } })
+  expect(screen.getByRole('button', { name: '펜 굵기 16' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByRole('button', { name: '펜 굵기 1.6' })).toBeNull()
+})
+
+test('the eraser rubs out part of a stroke or whole strokes, or everything', async () => {
+  const p = show({ mode: 'erase', eraser: 'part' })
+  expect(screen.getByRole('button', { name: '부분 지우기' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(screen.getByRole('button', { name: '획 지우기' }))
+  expect(p.onEraser).toHaveBeenCalledWith('stroke')
+  await userEvent.click(screen.getByRole('button', { name: '모두 지우기' }))
+  expect(p.onClear).toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: /^펜 색 / })).toBeNull()
+})
+
+test('with strokes picked by the lasso they can be deleted, copied or recoloured', async () => {
+  const p = show({ mode: 'lasso', picked: 2 })
+  await userEvent.click(screen.getByRole('button', { name: '선택 삭제' }))
+  expect(p.onPickedDelete).toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: '선택 복제' }))
+  expect(p.onPickedCopy).toHaveBeenCalled()
+  expect(screen.getAllByRole('button', { name: /^펜 색 / })).toHaveLength(10)
+})
+
+test('nothing picked: the lasso offers no delete', () => {
+  show({ mode: 'lasso', picked: 0 })
+  expect(screen.queryByRole('button', { name: '선택 삭제' })).toBeNull()
+})
+
+test('undo and redo follow what there is to undo and redo', () => {
+  show({ mode: 'pen', canUndo: true, canRedo: false })
+  expect(screen.getByRole('button', { name: '되돌리기' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: '다시 하기' })).toBeDisabled()
+})

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AppRoutes } from '../App'
@@ -129,4 +129,60 @@ test('a search with no match says so', async () => {
   await user.click(screen.getByRole('button', { name: '검색' }))
   await user.type(screen.getByRole('searchbox', { name: '노트 검색' }), '없는말없는말')
   expect(screen.getByText('찾은 것이 없어요.')).toBeInTheDocument()
+})
+
+const strokeOn = (world: Element, pts: [number, number][]) => {
+  fireEvent.pointerDown(world, { pointerId: 1, pointerType: 'mouse', clientX: pts[0][0], clientY: pts[0][1] })
+  for (const q of pts.slice(1)) fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: q[0], clientY: q[1] })
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: pts[pts.length - 1][0], clientY: pts[pts.length - 1][1] })
+}
+const ink = () => useStore.getState().ideas.find((i) => i.id === 2)!.strokes
+
+test('the drawing tab draws; undo takes a stroke away and redo brings it back', async () => {
+  const user = userEvent.setup()
+  const { container } = open('/app/dev/2')
+  await user.click(screen.getByRole('tab', { name: '그리기' }))
+  expect(screen.getByRole('button', { name: '펜' })).toHaveAttribute('aria-pressed', 'true')
+  const world = container.querySelector('.world')!
+  strokeOn(world, [[900, 600], [950, 600]])
+  await user.click(screen.getByRole('button', { name: '직선' }))
+  strokeOn(world, [[900, 700], [950, 760]])
+  expect(ink()).toHaveLength(2)
+  await user.click(screen.getByRole('button', { name: '되돌리기' }))
+  expect(ink()).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: '다시 하기' }))
+  expect(ink()).toHaveLength(2)
+  expect(ink()[1].sh).toBe(true)
+})
+
+test('each pen remembers its own colour and width', async () => {
+  const user = userEvent.setup()
+  const { container } = open('/app/dev/2')
+  await user.click(screen.getByRole('tab', { name: '그리기' }))
+  await user.click(screen.getByRole('button', { name: '펜 색 빨강' }))
+  await user.click(screen.getByRole('button', { name: '형광펜' }))
+  expect(screen.getByRole('button', { name: '펜 색 노랑' })).toHaveAttribute('aria-pressed', 'true')
+  strokeOn(container.querySelector('.world')!, [[900, 600], [950, 600]])
+  expect(ink()[0]).toMatchObject({ t: 'hl', c: '#facc15' })
+  await user.click(screen.getByRole('button', { name: '펜' }))
+  expect(screen.getByRole('button', { name: '펜 색 빨강' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('strokes picked with the lasso can be recoloured, copied and deleted', async () => {
+  const user = userEvent.setup()
+  useStore.getState().setStrokes(2, [{ p: [[900, 600], [940, 640]], c: 'ink', s: 2 }])
+  const { container } = open('/app/dev/2')
+  await user.click(screen.getByRole('tab', { name: '그리기' }))
+  await user.click(screen.getByRole('button', { name: '올가미' }))
+  // The note opens at 80% in the test window, so this press lands on the paper at (920, 621): on the stroke.
+  strokeOn(container.querySelector('.world')!, [[736, 497]])
+  await user.click(screen.getByRole('button', { name: '펜 색 파랑' }))
+  expect(ink()[0].c).toBe('blue')
+  await user.click(screen.getByRole('button', { name: '선택 복제' }))
+  expect(ink()).toHaveLength(2)
+  await user.click(screen.getByRole('button', { name: '선택 삭제' }))
+  expect(ink()).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: '선택 삭제' })).toBeNull()
+  await user.click(screen.getByRole('tab', { name: '블록' }))
+  expect(screen.getByRole('button', { name: '선택' })).toHaveAttribute('aria-pressed', 'true')
 })

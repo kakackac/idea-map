@@ -78,6 +78,20 @@ export const FONTS: Record<FontKey, [name: string, css: string]> = {
 export const FONT_SIZES = [0.8, 1, 1.25, 1.5, 1.9]
 export const PEN_COLORS: Record<PenColor, string> = { ink: 'var(--ink)', red: '#ef4444', blue: '#3d7bff', green: '#16a34a' }
 export const PEN_WIDTHS = [1.6, 2.6, 4.5, 8]
+export const HL_WIDTHS = [10, 16, 24]
+/** The colours offered for pens: the four named ones follow the screen mode's ink, the rest are fixed. */
+export const PALETTE: [color: string, name: string][] = [
+  ['ink', '검정'],
+  ['red', '빨강'],
+  ['#f97316', '주황'],
+  ['#facc15', '노랑'],
+  ['green', '초록'],
+  ['blue', '파랑'],
+  ['#8b5cf6', '보라'],
+  ['#ec4899', '분홍'],
+  ['#92400e', '갈색'],
+  ['#9ca3af', '회색'],
+]
 export const DEFAULT_WIDTH = 246
 
 export const TYPES: Record<BlockType, { name: string; title: string; tip: string; icon: string }> = {

@@ -1,6 +1,7 @@
 import { sampleData } from '../model/sample'
 import { DEFAULT_WIDTH, SECTOR_COLORS, TEMPLATES } from '../model/templates'
-import type { Block, Data, Idea, Sector } from '../model/types'
+import { HEX } from '../lib/ink'
+import type { Block, Data, Idea, Sector, Stroke } from '../model/types'
 
 export const KEY = 'idea-map-v1'
 export const BACKUP_KEY = 'idea-map-v1-backup'
@@ -74,11 +75,17 @@ export function repairData(d: Data): Data {
     const ids = new Set(blocks.map((b) => b.id))
     const strokes = (Array.isArray(i.strokes) ? i.strokes : [])
       .filter((s) => isObj(s) && Array.isArray(s.p))
-      .map((s) => ({
-        p: s.p.filter((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && (q[2] == null || num(q[2]))),
-        c: oneOf(s.c, ['ink', 'red', 'blue', 'green']) ?? 'ink',
-        s: num(s.s) && s.s > 0 ? s.s : 2.6,
-      }))
+      .map((s) => {
+        const out: Stroke = {
+          p: s.p.filter((q) => Array.isArray(q) && num(q[0]) && num(q[1]) && (q[2] == null || num(q[2]))),
+          c: oneOf(s.c, ['ink', 'red', 'blue', 'green']) ?? (typeof s.c === 'string' && HEX.test(s.c) ? s.c : 'ink'),
+          s: num(s.s) && s.s > 0 ? s.s : 2.6,
+        }
+        const t = oneOf(s.t, ['pencil', 'hl'])
+        if (t) out.t = t
+        if (s.sh === true) out.sh = true
+        return out
+      })
       .filter((s) => s.p.length)
     return {
       ...i,

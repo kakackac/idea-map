@@ -160,3 +160,69 @@ test('a memo typed straight onto the paper starts without a title', () => {
   fireEvent.keyDown(document.body, { key: 'a' })
   expect(last().title).toBe('')
 })
+
+function tool(mode: Parameters<typeof Canvas>[0]['mode'], extra: Partial<Parameters<typeof Canvas>[0]> = {}) {
+  const d = sampleData()
+  const utils = render(
+    <Canvas idea={idea()} sector={d.sectors[2]} mode={mode} zoom={1} pen={{ c: '#facc15', s: 16 }} editing={null} setEditing={() => {}} onInkChange={() => {}} frame={createRef()} {...extra} />,
+  )
+  return utils.container.querySelector('.world') as HTMLElement
+}
+const stroke = (world: HTMLElement, pts: [number, number][]) => {
+  fireEvent.pointerDown(world, { pointerId: 1, pointerType: 'mouse', clientX: pts[0][0], clientY: pts[0][1] })
+  for (const q of pts.slice(1)) fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: q[0], clientY: q[1] })
+  const l = pts[pts.length - 1]
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: l[0], clientY: l[1] })
+}
+const seed = (strokes: ReturnType<typeof idea>['strokes']) => useStore.getState().setStrokes(idea().id, strokes)
+
+test('the highlighter and the pencil mark their strokes, in the chosen colour', () => {
+  stroke(tool('hl'), [[10, 10], [60, 10]])
+  expect(idea().strokes[0]).toMatchObject({ t: 'hl', c: '#facc15', s: 16 })
+})
+
+test('dragging with the rectangle tool leaves a rectangle', () => {
+  stroke(tool('rect'), [[10, 10], [60, 40], [110, 60]])
+  expect(idea().strokes).toHaveLength(1)
+  expect(idea().strokes[0]).toMatchObject({ sh: true, p: [[10, 10], [110, 10], [110, 60], [10, 60], [10, 10]] })
+})
+
+test('a shape tool pressed without dragging draws nothing', () => {
+  stroke(tool('line'), [[10, 10]])
+  expect(idea().strokes).toHaveLength(0)
+})
+
+test('the stroke eraser removes the whole stroke it touches', () => {
+  seed([{ p: Array.from({ length: 21 }, (_, k) => [k * 10, 50] as [number, number]), c: 'ink', s: 2 }, { p: [[0, 300], [200, 300]], c: 'ink', s: 2 }])
+  stroke(tool('erase', { eraser: 'stroke' }), [[100, 40], [100, 60]])
+  expect(idea().strokes).toEqual([{ p: [[0, 300], [200, 300]], c: 'ink', s: 2 }])
+})
+
+test('a lasso drawn round a stroke picks it', () => {
+  seed([{ p: [[40, 40], [60, 60]], c: 'ink', s: 2 }, { p: [[400, 400], [460, 460]], c: 'ink', s: 2 }])
+  const onPick = vi.fn()
+  stroke(tool('lasso', { onPick }), [[10, 10], [100, 10], [100, 100], [10, 100], [10, 14]])
+  expect(onPick).toHaveBeenLastCalledWith([0])
+  expect(idea().strokes).toHaveLength(2)
+})
+
+test('a tap with the lasso picks the stroke under it, and a tap on empty paper lets go', () => {
+  seed([{ p: [[40, 40], [60, 60]], c: 'ink', s: 2 }])
+  const onPick = vi.fn()
+  const world = tool('lasso', { onPick })
+  stroke(world, [[50, 51]])
+  expect(onPick).toHaveBeenLastCalledWith([0])
+  stroke(world, [[300, 300]])
+  expect(onPick).toHaveBeenLastCalledWith([])
+})
+
+test('picked strokes are boxed, and dragging inside the box moves them', () => {
+  seed([{ p: [[40, 40], [60, 60]], c: 'ink', s: 2 }, { p: [[400, 400], [460, 460]], c: 'ink', s: 2 }])
+  const before = vi.fn()
+  const world = tool('lasso', { picked: [0], onPick: () => {}, onInkChange: before })
+  expect(world.querySelector('.ink .picked')).not.toBeNull()
+  stroke(world, [[50, 50], [70, 80]])
+  expect(idea().strokes[0].p).toEqual([[60, 70], [80, 90]])
+  expect(idea().strokes[1].p).toEqual([[400, 400], [460, 460]])
+  expect(before).toHaveBeenCalledTimes(1)
+})

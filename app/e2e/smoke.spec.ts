@@ -54,7 +54,7 @@ test('a note can be opened, arranged, connected, drawn on, extended, mapped, exp
   await expect(links).toHaveCount(n + 1)
 
   // 5. pen, partial erase, clear, undo
-  await page.getByRole('button', { name: '펜', exact: true }).click()
+  await page.getByRole('tab', { name: '그리기' }).click()
   await page.getByRole('button', { name: '펜 굵기 8' }).click()
   const sheet = page.locator('main.sheet')
   await sheet.evaluate((el) => el.scrollTo(el.scrollWidth, el.scrollHeight))
@@ -75,7 +75,18 @@ test('a note can be opened, arranged, connected, drawn on, extended, mapped, exp
   await page.getByRole('button', { name: '되돌리기' }).click()
   await expect(strokes).toHaveCount(2)
 
+  // 5b. a rectangle, picked with the lasso and deleted
+  await page.getByRole('button', { name: '사각형' }).click()
+  await drag(page, { x: x0, y: y + 60 }, { x: 120, y: 80 })
+  await expect(strokes).toHaveCount(3)
+  await page.getByRole('button', { name: '올가미' }).click()
+  await page.mouse.click(x0 + 60, y + 60)
+  await expect(page.locator('.sheet .ink .picked')).toHaveCount(1)
+  await page.getByRole('button', { name: '선택 삭제' }).click()
+  await expect(strokes).toHaveCount(2)
+
   // 6. a budget table adds itself up
+  await page.getByRole('tab', { name: '블록' }).click()
   await sheet.evaluate((el) => el.scrollTo(0, 0))
   await page.getByRole('button', { name: '표', exact: true }).click()
   await page.getByRole('button', { name: /예산표/ }).click()
